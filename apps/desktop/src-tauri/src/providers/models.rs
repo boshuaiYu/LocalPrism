@@ -738,6 +738,8 @@ mod tests {
         let (_dir, _guard) = isolate_provider_dirs();
         let previous = std::env::var("LOCALPRISM_CODEX_CLIENT_VERSION").ok();
         std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", "0.155.0");
+        // The live fetch used 0.155.0; the local version changes before the cache write.
+        std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", "0.179.0");
         save_cached_models_with_client_version(
             CHATGPT_OFFICIAL_ID,
             &[catalog_model("gpt-6-astra", Vec::new(), true)],
@@ -745,7 +747,6 @@ mod tests {
         )
         .expect("save chatgpt cache with the fetch version");
 
-        std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", "0.179.0");
         let cached = load_cache_file()
             .catalogs
             .get(CHATGPT_OFFICIAL_ID)
