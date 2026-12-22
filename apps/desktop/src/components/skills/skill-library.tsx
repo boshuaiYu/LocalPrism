@@ -6,11 +6,20 @@ import {
   RefreshCwIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  Loader2Icon,
+  Trash2Icon,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   isSkillArchivePath,
@@ -56,6 +65,8 @@ export function SkillLibrary({ projectPath = null }: SkillLibraryProps) {
   const importFolder = useSkillStore((state) => state.importFolder);
   const importUrl = useSkillStore((state) => state.importUrl);
   const removeManaged = useSkillStore((state) => state.removeManaged);
+  const [deleteTarget, setDeleteTarget] = useState<RuntimeSkill | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState<"folder" | "archive" | "url" | null>(null);
   const [replaceConflicts, setReplaceConflicts] = useState<
     SkillReplacePreview[]
@@ -223,6 +234,24 @@ export function SkillLibrary({ projectPath = null }: SkillLibraryProps) {
       });
     } finally {
       setBusy(null);
+    }
+  };
+
+  const onConfirmRemove = async () => {
+    if (!deleteTarget || removing) return;
+    setRemoving(true);
+    try {
+      await removeManaged(deleteTarget.id, false);
+      setDeleteTarget(null);
+      toast.success(t("skills.toastDeleted"), {
+        description: deleteTarget.name,
+      });
+    } catch (error) {
+      toast.error(t("skills.toastDeleteFailed"), {
+        description: String(error),
+      });
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -423,9 +452,7 @@ export function SkillLibrary({ projectPath = null }: SkillLibraryProps) {
                       skill={skill}
                       selectedTargets={selectedTargets}
                       onRemove={
-                        skill.managed
-                          ? () => void removeManaged(skill.id, false)
-                          : undefined
+                        skill.managed ? () => setDeleteTarget(skill) : undefined
                       }
                     />
                   ))}
@@ -438,6 +465,12 @@ export function SkillLibrary({ projectPath = null }: SkillLibraryProps) {
           <p className="text-muted-foreground text-sm">{t("skills.empty")}</p>
         )}
       </div>
+      <SkillDeleteDialog
+        target={deleteTarget}
+        busy={removing}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={onConfirmRemove}
+      />
       <SkillReplaceDialog
         conflicts={replaceConflicts}
         busy={busy !== null}
@@ -448,6 +481,65 @@ export function SkillLibrary({ projectPath = null }: SkillLibraryProps) {
         onReplace={() => void onConfirmReplace()}
       />
     </div>
+  );
+}
+
+export function SkillDeleteDialog({
+  target,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  target: { name: string; folder: string; sourcePath?: string } | null;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <Dialog
+      open={target !== null}
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel();
+      }}
+    >
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{t("skills.deleteTitle")}</DialogTitle>
+          <DialogDescription className="wrap-anywhere">
+            {t("skills.deleteBody", { name: target?.name ?? "" })}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="max-h-32 overflow-auto break-all rounded-lg border border-border/60 bg-muted/30 px-3 py-2 font-mono text-muted-foreground text-xs">
+          {target?.sourcePath ?? target?.folder}
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            {t("chrome.cancel")}
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={busy}
+            onClick={onConfirm}
+            data-testid="skill-delete-confirm"
+            className="gap-1.5"
+          >
+            {busy ? (
+              <Loader2Icon className="size-3.5 animate-spin" />
+            ) : (
+              <Trash2Icon className="size-3.5" />
+            )}
+            {t("chrome.delete")}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -200,12 +200,52 @@ describe("SkillLibrary", () => {
     );
     expect(managed?.textContent).toContain("Remove");
     expect(managed?.textContent).not.toContain("unmanaged");
+  });
+
+  it("only removes the named installed skill after confirmation", async () => {
+    await act(async () => {
+      root.render(<SkillLibrary projectPath="/papers/demo" />);
+    });
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="skill-pack-toggle-academic-research-skills"]',
+        )!
+        .click();
+    });
+    const managed = container.querySelector(
+      '[data-testid="skill-row-academic-paper"]',
+    );
     const remove = [...(managed?.querySelectorAll("button") ?? [])].find(
       (button) => button.textContent === "Remove",
+    )!;
+    await act(async () => remove.click());
+    expect(removeManaged).not.toHaveBeenCalled();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain(
+      "Delete academic-paper from its installed skill destination. This cannot be undone.",
     );
+    expect(dialog.textContent).toContain(
+      "D:\\LocalPrism\\claude-home\\skills\\academic-paper",
+    );
+    const cancel = [...dialog.querySelectorAll("button")].find(
+      (button) => button.textContent === "Cancel",
+    )!;
+    await act(async () => cancel.click());
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(removeManaged).not.toHaveBeenCalled();
+
+    await act(async () => remove.click());
+    expect(removeManaged).not.toHaveBeenCalled();
     await act(async () => {
-      (remove as HTMLButtonElement).click();
+      document
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="skill-delete-confirm"]',
+        )!
+        .click();
     });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(removeManaged).toHaveBeenCalledTimes(1);
     expect(removeManaged).toHaveBeenCalledWith(
       "claude:user:academic-paper",
       false,

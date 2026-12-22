@@ -47,6 +47,7 @@ import {
 import { InstallProgress } from "./install-progress";
 import { useProductTourDialogGuard } from "@/components/product-tour";
 import { useSkillStore } from "@/stores/skill-store";
+import { SkillDeleteDialog } from "@/components/skills/skill-library";
 import { useDocumentStore } from "@/stores/document-store";
 import { useI18n } from "@/lib/use-i18n";
 import {
@@ -111,6 +112,9 @@ export function ScientificSkillsOnboarding({
   const tourDialog = useProductTourDialogGuard();
   const [categories, setCategories] = useState<SkillCategoryData[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedSkill, setSelectedSkill] = useState<SkillEntryData | null>(
+    null,
+  );
   const [isInstalling, setIsInstalling] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [installLogs, setInstallLogs] = useState<string[]>([]);
@@ -282,6 +286,10 @@ export function ScientificSkillsOnboarding({
     displayCategories.find((c) => c.id === selectedId) ??
     displayCategories[0] ??
     null;
+  useEffect(() => {
+    setSelectedSkill(null);
+  }, [selected?.id]);
+
   const isInstalled =
     (status?.installed ?? false) ||
     displayCategories.some((category) => category.skill_count > 0);
@@ -604,6 +612,7 @@ export function ScientificSkillsOnboarding({
         entryId,
         confirmModified: false,
       });
+      setSelectedSkill(null);
       toast.success(t("skills.toastDeleted"), {
         description: deleteTarget.name,
       });
@@ -726,15 +735,26 @@ export function ScientificSkillsOnboarding({
         <DialogContent
           showCloseButton={false}
           onInteractOutside={tourDialog.onInteractOutside}
-          className="flex h-[min(36rem,calc(100vh-6rem))] w-[min(56rem,calc(100vw-4rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+          className="flex h-[min(36rem,calc(100vh-6rem))] w-[min(56rem,calc(100vw-4rem))] max-w-none flex-col gap-0 overflow-y-auto p-0 sm:max-w-none"
         >
           {/* Header */}
           <DialogHeader className="shrink-0 border-border border-b px-6 py-3">
-            <div className="flex items-center gap-4">
-              <div className="min-w-0 flex-1">
-                <DialogTitle className="text-sm">
-                  {t("settings.skills")}
-                </DialogTitle>
+            <div className="flex flex-col gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <DialogTitle className="text-sm">
+                    {t("settings.skills")}
+                  </DialogTitle>
+                  {isInstalled && (
+                    <Badge variant="secondary" className="gap-1 text-xs">
+                      <CheckCircle2Icon className="size-3" />
+                      {t("skills.installedBadge", { count: totalSkills })}
+                    </Badge>
+                  )}
+                  <Badge variant="secondary" className="ml-auto text-xs">
+                    LocalPrism · claude-home/skills
+                  </Badge>
+                </div>
                 <DialogDescription className="mt-0.5 text-xs">
                   {t("skills.catalogBody", {
                     count: totalSkills,
@@ -742,13 +762,9 @@ export function ScientificSkillsOnboarding({
                   })}
                 </DialogDescription>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {isInstalled ? (
                   <>
-                    <Badge variant="secondary" className="gap-1 text-xs">
-                      <CheckCircle2Icon className="size-3" />
-                      {t("skills.installedBadge", { count: totalSkills })}
-                    </Badge>
                     <Button
                       variant="outline"
                       size="sm"
@@ -781,9 +797,6 @@ export function ScientificSkillsOnboarding({
                     {t("skills.installAll")}
                   </Button>
                 )}
-                <Badge variant="secondary" className="h-8 px-2 text-xs">
-                  LocalPrism · claude-home/skills
-                </Badge>
                 <Button
                   variant="outline"
                   size="sm"
@@ -806,7 +819,10 @@ export function ScientificSkillsOnboarding({
                   {t("skills.importSkill")}
                 </Button>
                 {isInstalled ? (
-                  <details className="relative" data-testid="skill-pack-more">
+                  <details
+                    className="relative ml-auto"
+                    data-testid="skill-pack-more"
+                  >
                     <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-md border border-input bg-background px-3 text-sm [&::-webkit-details-marker]:hidden">
                       {t("skills.moreActions")}
                     </summary>
@@ -834,7 +850,7 @@ export function ScientificSkillsOnboarding({
           </DialogHeader>
 
           {/* Body — sidebar + detail */}
-          <div className="flex flex-1 overflow-hidden">
+          <div className="flex min-h-40 flex-1 overflow-hidden">
             {/* Category sidebar */}
             <nav
               className="w-64 max-w-64 shrink-0 overflow-hidden border-border border-r"
@@ -884,6 +900,8 @@ export function ScientificSkillsOnboarding({
                   <div className="p-6">
                     <CategoryDetail
                       category={selected}
+                      selectedSkill={selectedSkill}
+                      onSelectSkill={setSelectedSkill}
                       isInstalled={isInstalled}
                       installedSkillFolders={installedSkillFolders}
                       deletingSkillFolder={deletingSkillFolder}
@@ -915,8 +933,11 @@ export function ScientificSkillsOnboarding({
           </div>
 
           {/* Footer */}
-          <div className="flex shrink-0 items-center justify-between border-border border-t bg-muted/20 px-6 py-2.5">
-            <p className="font-mono text-[11px] text-muted-foreground/60">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-border border-t bg-muted/20 px-6 py-2.5">
+            <p
+              className="truncate font-mono text-[11px] text-muted-foreground/60"
+              title={status?.location}
+            >
               {status?.location ?? "LocalPrism · claude-home/skills"}
             </p>
             <Button
@@ -931,51 +952,12 @@ export function ScientificSkillsOnboarding({
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open && !deletingSkillFolder) setDeleteTarget(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{t("skills.deleteTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("skills.deleteBody", {
-                name: deleteTarget?.name ?? t("settings.skills"),
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 font-mono text-muted-foreground text-xs">
-            {deleteTarget?.folder}
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={deletingSkillFolder !== null}
-              onClick={() => setDeleteTarget(null)}
-            >
-              {t("chrome.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={deletingSkillFolder !== null}
-              onClick={handleConfirmDeleteSkill}
-              data-testid="skill-delete-confirm"
-              className="gap-1.5"
-            >
-              {deletingSkillFolder ? (
-                <Loader2Icon className="size-3.5 animate-spin" />
-              ) : (
-                <Trash2Icon className="size-3.5" />
-              )}
-              {t("chrome.delete")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <SkillDeleteDialog
+        target={deleteTarget}
+        busy={deletingSkillFolder !== null}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDeleteSkill}
+      />
 
       <Dialog
         open={confirmTargets !== null}
@@ -1394,6 +1376,8 @@ function PackChangeList({
 
 function CategoryDetail({
   category,
+  selectedSkill,
+  onSelectSkill,
   isInstalled,
   installedSkillFolders,
   deletingSkillFolder,
@@ -1401,6 +1385,8 @@ function CategoryDetail({
   onUninstallPack,
 }: {
   category: SkillCategoryData | SkillsBrowserCategory;
+  selectedSkill: SkillEntryData | null;
+  onSelectSkill: (skill: SkillEntryData | null) => void;
   isInstalled: boolean;
   installedSkillFolders: Set<string>;
   deletingSkillFolder: string | null;
@@ -1411,57 +1397,40 @@ function CategoryDetail({
   const Icon = ICON_MAP[category.icon] || FlaskConicalIcon;
   const packSourceUrl = categorySourceUrl(category);
   const packHomeUrl = packSourceUrl ? skillGithubUrl(packSourceUrl) : null;
-  const [selectedSkill, setSelectedSkill] = useState<SkillEntryData | null>(
-    null,
-  );
   const [skillContent, setSkillContent] = useState<string | null>(null);
   const [loadingContent, setLoadingContent] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  // Reset when category changes
   useEffect(() => {
-    setSelectedSkill(null);
     setSkillContent(null);
     setFetchError(null);
-  }, [category.id]);
-
-  const handleSkillClick = useCallback(
-    async (skill: SkillEntryData) => {
-      if (selectedSkill?.folder === skill.folder) {
-        setSelectedSkill(null);
-        setSkillContent(null);
-        setFetchError(null);
-        return;
-      }
-      setSelectedSkill(skill);
-      setSkillContent(null);
-      setFetchError(null);
-      setLoadingContent(true);
-      try {
-        const content = await invoke<string>("get_skill_content", {
-          skillFolder: skill.folder,
-          projectPath: null,
-        });
-        setSkillContent(content);
-      } catch (e) {
-        setFetchError(String(e));
-      } finally {
-        setLoadingContent(false);
-      }
-    },
-    [selectedSkill],
-  );
+    if (!selectedSkill) return;
+    let cancelled = false;
+    setLoadingContent(true);
+    void invoke<string>("get_skill_content", {
+      skillFolder: selectedSkill.folder,
+      projectPath: null,
+    })
+      .then((content) => {
+        if (!cancelled) setSkillContent(content);
+      })
+      .catch((error) => {
+        if (!cancelled) setFetchError(String(error));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingContent(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSkill]);
 
   // Viewing a specific skill
   if (selectedSkill) {
     return (
       <div>
         <button
-          onClick={() => {
-            setSelectedSkill(null);
-            setSkillContent(null);
-            setFetchError(null);
-          }}
+          onClick={() => onSelectSkill(null)}
           className="mb-3 flex items-center gap-1 text-muted-foreground text-xs transition-colors hover:text-foreground"
         >
           <ChevronLeftIcon className="size-3.5" />
@@ -1517,7 +1486,7 @@ function CategoryDetail({
             </p>
           </div>
         ) : skillContent ? (
-          <div className="whitespace-pre-wrap rounded-lg border border-border/60 bg-muted/30 p-4 font-mono text-foreground/80 text-xs leading-relaxed">
+          <div className="wrap-anywhere whitespace-pre-wrap rounded-lg border border-border/60 bg-muted/30 p-4 font-mono text-foreground/80 text-xs leading-relaxed">
             {skillContent}
           </div>
         ) : null}
@@ -1591,7 +1560,8 @@ function CategoryDetail({
                 >
                   <button
                     type="button"
-                    onClick={() => handleSkillClick(skill)}
+                    disabled={isDeleting}
+                    onClick={() => onSelectSkill(skill)}
                     className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-sm"
                   >
                     <span className="size-1.5 shrink-0 rounded-full bg-foreground/40" />
