@@ -1,4 +1,5 @@
 import { SettingsIcon } from "lucide-react";
+import { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +32,7 @@ export function SettingsDialog({
   const { t } = useI18n();
   const projectPath = useDocumentStore((state) => state.projectRoot);
   const tourDialog = useProductTourDialogGuard();
+  const [agentEditorOpen, setAgentEditorOpen] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} modal={tourDialog.modal}>
@@ -80,9 +82,13 @@ export function SettingsDialog({
 
           <TabsContent
             value="agents"
-            className="mt-0 min-h-0 flex-1 overflow-y-auto px-1"
+            forceMount={agentEditorOpen || undefined}
+            className="mt-0 min-h-0 min-w-0 flex-1 overflow-y-auto px-1 data-[state=inactive]:hidden"
           >
-            <AgentLibrary projectPath={projectPath} />
+            <AgentLibrary
+              projectPath={projectPath}
+              onEditorOpenChange={setAgentEditorOpen}
+            />
           </TabsContent>
 
           <TabsContent

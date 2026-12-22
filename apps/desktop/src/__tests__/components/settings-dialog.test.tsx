@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { useSettingsStore } from "@/stores/settings-store";
 
@@ -12,10 +13,6 @@ vi.mock("@/components/runtime/runtime-settings", () => ({
 
 vi.mock("@/components/skills/skill-library", () => ({
   SkillLibrary: () => <div data-testid="skill-library">Skills body</div>,
-}));
-
-vi.mock("@/components/agents/agent-library", () => ({
-  AgentLibrary: () => <div data-testid="agent-library">Agents body</div>,
 }));
 
 function activePanel(): HTMLElement {
@@ -53,6 +50,7 @@ describe("SettingsDialog", () => {
   let root: Root;
 
   beforeEach(() => {
+    vi.mocked(invoke).mockReset().mockResolvedValue([]);
     useSettingsStore.setState({ uiLanguage: "en" });
     container = document.createElement("div");
     document.body.append(container);
@@ -84,7 +82,7 @@ describe("SettingsDialog", () => {
     ).toBeNull();
 
     const agents = activePanel();
-    expect(agents.textContent).toContain("Agents body");
+    expect(agents.textContent).toContain("New agent");
     expect(agents.querySelector('[data-testid="update-settings"]')).toBeNull();
     expect(agents.textContent).not.toContain("Debian");
     expect(
@@ -110,12 +108,54 @@ describe("SettingsDialog", () => {
     ).toBeNull();
     expect(providers.textContent).not.toContain("Debian");
     expect(providers.textContent).not.toContain("Check for updates");
-    expect(providers.textContent).not.toContain("Agents body");
+    expect(providers.textContent).not.toContain("New agent");
     expect(tabLabels()).toEqual(["Providers", "Skills", "Agents", "Preview"]);
     expect(
       document.body.querySelector('[data-testid="latex-teaching-settings"]'),
     ).toBeNull();
     expect(agents.textContent).not.toContain("Enable LaTeX teaching");
+  });
+
+  it("keeps the unsaved agent form across tabs only within one settings session", async () => {
+    const renderSettings = (open: boolean) => (
+      <SettingsDialog open={open} onOpenChange={vi.fn()} />
+    );
+    await act(async () => root.render(renderSettings(true)));
+    expect(invoke).not.toHaveBeenCalledWith("list_agents", expect.anything());
+    await activateTab("Agents");
+    const create = [...activePanel().querySelectorAll("button")].find(
+      (button) => button.textContent === "New agent",
+    )!;
+    await act(async () => create.click());
+    const draft = {
+      "agent-name": "中文草稿",
+      "agent-description": "Unsaved description",
+    };
+    for (const [id, value] of Object.entries(draft)) {
+      const field = activePanel().querySelector(`#${id}`);
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set?.call(field, value);
+        field?.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+    for (const label of ["Skills", "Providers", "Preview"]) {
+      await activateTab(label);
+      expect(activePanel().querySelector("#agent-name")).toBeNull();
+      await activateTab("Agents");
+      for (const [id, value] of Object.entries(draft)) {
+        expect(
+          activePanel().querySelector<HTMLInputElement>(`#${id}`)?.value,
+        ).toBe(value);
+      }
+    }
+    expect(invoke).not.toHaveBeenCalledWith("save_agent", expect.anything());
+    await act(async () => root.render(renderSettings(false)));
+    await act(async () => root.render(renderSettings(true)));
+    await activateTab("Agents");
+    expect(activePanel().querySelector("#agent-name")).toBeNull();
   });
 
   it("keeps LaTeX teaching on the Preview tab and persists the toggle", async () => {

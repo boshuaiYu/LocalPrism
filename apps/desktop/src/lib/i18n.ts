@@ -268,6 +268,9 @@ const en = {
   "agents.checkingSkills": "Checking installed skills…",
   "agents.edit": "Edit",
   "agents.delete": "Delete",
+  "agents.deleteTitle": "Delete agent?",
+  "agents.deleteConfirm":
+    "Delete “{{name}}” ({{scope}} · {{id}}) and its file? This cannot be undone.",
 
   "approvals.label": "Runtime approval",
   "approvals.kind": "{{runtime}} approval",
@@ -595,6 +598,15 @@ const en = {
   "agents.default": "Default",
   "agents.select": "Select custom agent",
   "agents.selectNamed": "Select custom agent {{name}}",
+  "agents.displayName": "Display name",
+  "agents.fileId": "File ID",
+  "agents.fileIdHint":
+    "Leave blank to use the suggested ID, or enter lowercase English letters, digits, hyphens or underscores.",
+  "agents.invalidId":
+    "File ID can only contain lowercase English letters, digits, hyphens and underscores.",
+  "agents.reservedId": "This file ID is reserved. Choose another ID.",
+  "agents.idExists":
+    "An agent with file ID “{{id}}” already exists in this scope. Choose another ID or enable overwrite.",
   "agents.description": "Description",
   "agents.scope": "Scope",
   "agents.user": "User",
@@ -616,7 +628,7 @@ const en = {
     "No compatible skills for this scope. Import skills in the Skills tab first, or switch Scope to User.",
   "agents.save": "Save agent",
   "agents.saving": "Saving…",
-  "agents.overwrite": "Overwrite if an agent with the same name already exists",
+  "agents.overwrite": "Overwrite an agent with the same file ID in this scope",
   "agents.projectBadge": "(project)",
 
   "teach.enable": "Enable LaTeX teaching",
@@ -901,6 +913,9 @@ const zh: Record<MessageKey, string> = {
   "agents.checkingSkills": "正在检查已安装的技能…",
   "agents.edit": "编辑",
   "agents.delete": "删除",
+  "agents.deleteTitle": "删除智能体？",
+  "agents.deleteConfirm":
+    "确定删除智能体「{{name}}」（{{scope}} · {{id}}）及其文件吗？此操作不可撤销。",
 
   "approvals.label": "运行时批准",
   "approvals.kind": "{{runtime}} 批准",
@@ -1212,6 +1227,14 @@ const zh: Record<MessageKey, string> = {
   "agents.default": "默认智能体",
   "agents.select": "选择自定义智能体",
   "agents.selectNamed": "选择自定义智能体 {{name}}",
+  "agents.displayName": "显示名称",
+  "agents.fileId": "文件 ID",
+  "agents.fileIdHint":
+    "留空使用建议的 ID，也可以自行填写。仅限小写英文字母、数字、连字符和下划线。",
+  "agents.invalidId": "文件 ID 只能包含小写英文字母、数字、连字符和下划线。",
+  "agents.reservedId": "此文件 ID 为保留名称，请使用其他 ID。",
+  "agents.idExists":
+    "当前范围内已有文件 ID 为「{{id}}」的智能体，请更换 ID 或勾选覆盖。",
   "agents.description": "说明",
   "agents.scope": "范围",
   "agents.user": "用户",
@@ -1233,7 +1256,7 @@ const zh: Record<MessageKey, string> = {
     "当前范围没有兼容的技能。请先在“技能”页导入，或把范围改成用户。",
   "agents.save": "保存智能体",
   "agents.saving": "正在保存…",
-  "agents.overwrite": "若已有同名智能体则覆盖",
+  "agents.overwrite": "覆盖当前范围内文件 ID 相同的智能体",
   "agents.projectBadge": "（项目）",
 
   "teach.enable": "启用 LaTeX 教学",
