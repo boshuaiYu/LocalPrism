@@ -4,6 +4,7 @@
 //! A hardcoded stale version hides newer GPT models that the locally installed
 //! Codex CLI already knows about.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
@@ -55,7 +56,8 @@ fn models_cache_version_store() -> &'static Mutex<Option<CachedModelsCacheVersio
 
 fn version_from_models_cache() -> Option<String> {
     let path = models_cache_path()?;
-    let metadata = std::fs::metadata(&path).ok()?;
+    let mut file = std::fs::File::open(&path).ok()?;
+    let metadata = file.metadata().ok()?;
     let modified = metadata.modified().ok()?;
     let len = metadata.len();
 
@@ -70,7 +72,11 @@ fn version_from_models_cache() -> Option<String> {
         }
     }
 
-    let version = read_client_version_from_models_cache(&path);
+    let mut json = String::new();
+    if file.read_to_string(&mut json).is_err() {
+        return None;
+    }
+    let version = parse_client_version_from_models_cache(&json);
     let mut guard = models_cache_version_store()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -83,9 +89,8 @@ fn version_from_models_cache() -> Option<String> {
     version
 }
 
-fn read_client_version_from_models_cache(path: &Path) -> Option<String> {
-    let json = std::fs::read_to_string(path).ok()?;
-    let value: serde_json::Value = serde_json::from_str(&json).ok()?;
+fn parse_client_version_from_models_cache(json: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(json).ok()?;
     normalize_client_version(value.get("client_version")?.as_str()?)
 }
 
@@ -283,5 +288,53 @@ mod tests {
         .unwrap();
 
         assert_eq!(resolve_codex_client_version(), "0.180.0");
+    }
+
+    #[test]
+    fn models_cache_reread_after_transient_read_failure() {
+        let _lock = crate::providers::paths::lock_provider_env();
+        let _override = EnvGuard::capture(CLIENT_VERSION_ENV);
+        let _home = EnvGuard::capture("CODEX_HOME");
+        let temp = tempfile::tempdir().unwrap();
+        let cache_path = temp.path().join("models_cache.json");
+        std::fs::write(&cache_path, r#"{"client_version":"0.179.0","models":[]}"#).unwrap();
+        std::env::remove_var(CLIENT_VERSION_ENV);
+        std::env::set_var("CODEX_HOME", temp.path());
+
+        assert_eq!(resolve_codex_client_version(), "0.179.0");
+
+        #[cfg(windows)]
+        let locked = {
+            use std::os::windows::fs::OpenOptionsExt;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&cache_path)
+                .unwrap()
+        };
+        #[cfg(not(windows))]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut permissions = std::fs::metadata(&cache_path).unwrap().permissions();
+            permissions.set_mode(0o000);
+            std::fs::set_permissions(&cache_path, permissions).unwrap();
+        }
+
+        assert_eq!(
+            resolve_codex_client_version(),
+            FALLBACK_CODEX_CLIENT_VERSION
+        );
+
+        #[cfg(windows)]
+        drop(locked);
+        #[cfg(not(windows))]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut permissions = std::fs::metadata(&cache_path).unwrap().permissions();
+            permissions.set_mode(0o644);
+            std::fs::set_permissions(&cache_path, permissions).unwrap();
+        }
+
+        assert_eq!(resolve_codex_client_version(), "0.179.0");
     }
 }
