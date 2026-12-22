@@ -133,6 +133,8 @@ jobs:
   # ──────────────────────────────────────────────
   build-macos:
     runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -157,10 +159,10 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/vcpkg/installed
-          key: vcpkg-macos-arm64-v1
+          key: vcpkg-macos15-arm64-v1
           restore-keys: |
-            vcpkg-macos-arm64-v1-
-            vcpkg-macos-arm64-v1
+            vcpkg-macos15-arm64-v1-
+            vcpkg-macos15-arm64-v1
 
       - name: Install macOS dependencies (vcpkg)
         if: steps.vcpkg-cache.outputs.cache-hit != 'true'
@@ -169,6 +171,7 @@ jobs:
         run: |
           bash scripts/ci-prefetch-vcpkg-downloads.sh gperf
           $HOME/vcpkg/vcpkg install \
+            --overlay-triplets="$PWD/scripts/vcpkg-triplets" \
             "harfbuzz[graphite2]:arm64-osx" \
             fontconfig:arm64-osx \
             freetype:arm64-osx \
@@ -179,7 +182,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/vcpkg/installed
-          key: vcpkg-macos-arm64-v1
+          key: vcpkg-macos15-arm64-v1
 
       - name: Set macOS build environment
         run: |
@@ -294,6 +297,8 @@ jobs:
   # ──────────────────────────────────────────────
   build-macos-intel:
     runs-on: macos-15-intel
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -315,10 +320,10 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/vcpkg/installed
-          key: vcpkg-macos-x64-v1
+          key: vcpkg-macos15-x64-v1
           restore-keys: |
-            vcpkg-macos-x64-v1-
-            vcpkg-macos-x64-v1
+            vcpkg-macos15-x64-v1-
+            vcpkg-macos15-x64-v1
 
       - name: Install macOS dependencies (vcpkg)
         if: steps.vcpkg-cache.outputs.cache-hit != 'true'
@@ -327,6 +332,7 @@ jobs:
         run: |
           bash scripts/ci-prefetch-vcpkg-downloads.sh gperf
           $HOME/vcpkg/vcpkg install \
+            --overlay-triplets="$PWD/scripts/vcpkg-triplets" \
             "harfbuzz[graphite2]:x64-osx" \
             fontconfig:x64-osx \
             freetype:x64-osx \
@@ -337,7 +343,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/vcpkg/installed
-          key: vcpkg-macos-x64-v1
+          key: vcpkg-macos15-x64-v1
 
       - name: Set macOS build environment
         run: |
