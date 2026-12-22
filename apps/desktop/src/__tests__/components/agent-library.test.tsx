@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AgentLibrary } from "@/components/agents/agent-library";
 import { emptyAgentProfile, useAgentStore } from "@/stores/agent-store";
 import { useProviderStore } from "@/stores/provider-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { useSkillStore } from "@/stores/skill-store";
 import type { AgentProfile, RuntimeSkill } from "@/runtime/types";
 
@@ -49,7 +50,31 @@ function installedAgent(): AgentProfile {
   };
 }
 
-describe("AgentLibrary presets", () => {
+function button(parent: ParentNode, text: string) {
+  const match = [...parent.querySelectorAll("button")].find(
+    (element) => element.textContent === text,
+  );
+  if (!match) throw new Error(`Missing button: ${text}`);
+  return match;
+}
+
+async function click(parent: ParentNode, text: string) {
+  await act(async () => button(parent, text).click());
+}
+
+async function fill(selector: string, value: string) {
+  const input = document.querySelector<HTMLInputElement>(selector);
+  if (!input) throw new Error(`Missing input: ${selector}`);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+describe("AgentLibrary", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -64,6 +89,7 @@ describe("AgentLibrary presets", () => {
       return Promise.resolve([]);
     });
     useAgentStore.setState({ agents: [], loading: false, error: null });
+    useSettingsStore.setState({ uiLanguage: "en" });
     useSkillStore.setState({
       skills: [],
       loading: false,
@@ -83,6 +109,180 @@ describe("AgentLibrary presets", () => {
       root.unmount();
     });
     container.remove();
+    useSettingsStore.setState({ uiLanguage: "en" });
+  });
+
+  async function renderLibrary(agents: AgentProfile[] = []) {
+    invokeMock.mockResolvedValueOnce(agents);
+    await act(async () => {
+      root.render(<AgentLibrary projectPath="/papers/demo" />);
+    });
+  }
+
+  it("confirms the saved name and scope, then closes only a successfully deleted editor", async () => {
+    await renderLibrary([installedAgent()]);
+    await click(container, "Edit");
+    await fill("#agent-name", "Unsaved rename");
+    await click(container, "Delete");
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.textContent).toContain("Existing Agent");
+    expect(dialog.textContent).toContain("User");
+    expect(dialog.textContent).toContain("cannot be undone");
+    expect(document.activeElement).toBe(button(dialog, "Cancel"));
+    await click(dialog, "Cancel");
+    expect(invokeMock).not.toHaveBeenCalledWith(
+      "delete_agent",
+      expect.anything(),
+    );
+    expect(
+      container.querySelector<HTMLInputElement>("#agent-name")?.value,
+    ).toBe("Unsaved rename");
+
+    await click(container, "Delete");
+    invokeMock.mockRejectedValueOnce("Permission denied");
+    await click(document.querySelector('[role="dialog"]')!, "Delete");
+    expect(document.body.textContent).toContain("Permission denied");
+    expect(
+      container.querySelector<HTMLInputElement>("#agent-name")?.value,
+    ).toBe("Unsaved rename");
+
+    await click(document.querySelector('[role="dialog"]')!, "Cancel");
+    expect(document.body.textContent).not.toContain("Permission denied");
+    await click(container, "Delete");
+    let finishDeletion!: () => void;
+    invokeMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishDeletion = resolve;
+        }),
+    );
+    await click(document.querySelector('[role="dialog"]')!, "Delete");
+    expect(button(container, "Save agent").disabled).toBe(true);
+    await act(async () => finishDeletion());
+    expect(invokeMock).toHaveBeenCalledWith("delete_agent", {
+      runtime: "claude",
+      scope: "user",
+      agentId: "existing",
+      projectPath: "/papers/demo",
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.querySelector("[data-testid='agent-editor']")).toBeNull();
+    expect(container.textContent).not.toContain("Save agent");
+    expect(container.textContent).not.toContain("Existing Agent");
+  });
+
+  it("keeps an editor with the same file ID in a different scope", async () => {
+    const user = installedAgent();
+    const project = {
+      ...user,
+      scope: "project" as const,
+      name: "Project Agent",
+    };
+    await renderLibrary([project, user]);
+    const rows = container.querySelectorAll(
+      '[data-tour="tour-agent-list"] > li',
+    );
+    await click(rows[1], "Edit");
+    await fill("#agent-name", "中文名称");
+    await click(rows[0], "Delete");
+    invokeMock.mockResolvedValueOnce(undefined).mockResolvedValueOnce([user]);
+    await click(document.querySelector('[role="dialog"]')!, "Delete");
+    await click(container, "Save agent");
+    expect(invokeMock).toHaveBeenCalledWith(
+      "save_agent",
+      expect.objectContaining({
+        profile: expect.objectContaining({
+          id: user.id,
+          scope: "user",
+          name: "中文名称",
+        }),
+        overwrite: true,
+      }),
+    );
+  });
+
+  it("keeps long names and unbroken descriptions inside the card, leaving room for actions", async () => {
+    const name = `QA-B9C-${"LongDisplayName0123456789".repeat(5)}`;
+    await renderLibrary([
+      { ...installedAgent(), name, description: "a".repeat(200) },
+    ]);
+    const title = container.querySelector(
+      '[data-tour="tour-agent-list"] li p',
+    )!;
+    expect(title.getAttribute("title")).toBe(name);
+    expect(title.classList.contains("truncate")).toBe(true);
+    expect(title.parentElement?.classList.contains("min-w-0")).toBe(true);
+    expect(
+      button(container, "Delete").parentElement?.classList.contains("shrink-0"),
+    ).toBe(true);
+  });
+
+  it("generates a valid file ID for a Chinese display name and keeps it stable on retry", async () => {
+    await renderLibrary();
+    await click(container, "New agent");
+    await fill("#agent-name", "中文验收测试助手");
+    const id =
+      container.querySelector<HTMLInputElement>("#agent-id")!.placeholder;
+    expect(id).toMatch(/^[a-z0-9_-]+$/);
+    invokeMock.mockRejectedValueOnce("Write failed");
+    await click(container, "Save agent");
+    expect(container.textContent?.match(/Write failed/g)).toHaveLength(1);
+    await click(container, "Save agent");
+    const saves = invokeMock.mock.calls.filter(
+      ([command]) => command === "save_agent",
+    );
+    expect(saves).toHaveLength(2);
+    for (const [, args] of saves) {
+      expect(args).toMatchObject({
+        profile: { id, name: "中文验收测试助手" },
+        overwrite: false,
+      });
+    }
+  });
+
+  it("validates explicit file IDs in Chinese before saving and clears errors on cancel", async () => {
+    useSettingsStore.setState({ uiLanguage: "zh" });
+    await renderLibrary();
+    await click(container, "新建智能体");
+    await fill("#agent-name", "My Reviewer");
+    const id = container.querySelector<HTMLInputElement>("#agent-id")!;
+    expect(id.placeholder).toBe("my-reviewer");
+    for (const invalid of ["../test", "名称", "con", "com9", "pack_agent"]) {
+      await fill("#agent-id", invalid);
+      expect(id.getAttribute("aria-invalid")).toBe("true");
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        "文件 ID",
+      );
+      expect(button(container, "保存智能体").disabled).toBe(true);
+    }
+    expect(invokeMock).not.toHaveBeenCalledWith(
+      "save_agent",
+      expect.anything(),
+    );
+    await fill("#agent-id", "my-reviewer_2");
+    invokeMock.mockRejectedValueOnce(
+      "Agent 'my-reviewer_2' already exists at /agents/my-reviewer_2.md. Pass overwrite=true to replace it.",
+    );
+    await click(container, "保存智能体");
+    expect(invokeMock).toHaveBeenCalledWith(
+      "save_agent",
+      expect.objectContaining({
+        profile: expect.objectContaining({
+          id: "my-reviewer_2",
+          name: "My Reviewer",
+        }),
+      }),
+    );
+    expect(container.textContent).toContain("请更换 ID 或勾选覆盖");
+    expect(container.textContent).not.toContain("overwrite=true");
+    await click(container, "取消");
+    expect(container.textContent).not.toContain("请更换 ID 或勾选覆盖");
+    await click(container, "新建智能体");
+    expect(
+      container.querySelector<HTMLInputElement>("#agent-name")?.value,
+    ).toBe("");
+    expect(container.textContent).not.toContain("请更换 ID 或勾选覆盖");
+    expect(useAgentStore.getState().error).toBeNull();
   });
 
   it("shows three bilingual presets and custom create when no agents exist", async () => {

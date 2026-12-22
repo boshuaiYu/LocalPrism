@@ -22,6 +22,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/use-i18n";
 
+function agentIdError(id: string) {
+  if (!/^[a-z0-9_-]+$/.test(id)) return "agents.invalidId";
+  // Windows device names are rejected by validate_agent_slug. Skill pack
+  // agent IDs are reserved because list_agents omits them from the library.
+  if (
+    /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(id) ||
+    id.endsWith("_agent") ||
+    /^(research-(exemplar|scene|sota)|reviewer-(evidence|method|writing))$/.test(
+      id,
+    )
+  ) {
+    return "agents.reservedId";
+  }
+  return null;
+}
+
 export interface AgentEditorProps {
   runtime?: RuntimeKind;
   projectPath?: string | null;
@@ -44,7 +60,7 @@ export function AgentEditor({
   const { t } = useI18n();
   const runtime: RuntimeKind = "claude";
   const save = useAgentStore((state) => state.save);
-  const error = useAgentStore((state) => state.error);
+  const busy = useAgentStore((state) => state.loading);
   const skills = useSkillStore((state) => state.skills);
   const skillsLoading = useSkillStore((state) => state.loading);
   const skillsError = useSkillStore((state) => state.error);
@@ -53,6 +69,15 @@ export function AgentEditor({
   const [profile, setProfile] = useState<AgentProfile>(
     () => initial ?? seed ?? emptyAgentProfile(runtime, "user"),
   );
+  const [fallbackId] = useState(
+    () => `agent-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`,
+  );
+  const normalizedName = profile.name.trim().toLowerCase().replace(/\s/g, "-");
+  const suggestedId = agentIdError(normalizedName)
+    ? fallbackId
+    : normalizedName;
+  const fileId = profile.id || suggestedId;
+  const idError = agentIdError(fileId);
   const [overwrite, setOverwrite] = useState(false);
   const [saving, setSaving] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -70,6 +95,8 @@ export function AgentEditor({
   }, [projectPath, refreshSkills]);
 
   const catalogReady = !awaitingSkills && !skillsLoading;
+  const canSave =
+    catalogReady && !busy && !saving && !idError && !!profile.name.trim();
 
   const compatibleSkills = useMemo(
     () => skillsCompatibleWith(skills, runtime, profile.scope),
@@ -110,6 +137,7 @@ export function AgentEditor({
     key: K,
     value: AgentProfile[K],
   ) => {
+    setLocalError(null);
     setProfile((current) => ({ ...current, [key]: value }));
   };
 
@@ -148,7 +176,7 @@ export function AgentEditor({
   };
 
   const onSubmit = async () => {
-    if (!catalogReady) return;
+    if (!canSave) return;
     setSaving(true);
     setLocalError(null);
     try {
@@ -156,7 +184,7 @@ export function AgentEditor({
         {
           ...profile,
           runtime,
-          id: profile.id || profile.name,
+          id: fileId,
           skillIds: profile.skillIds.filter((skillId) =>
             compatibleSkills.some((skill) =>
               skillMatchesAssignmentId(skill, skillId),
@@ -165,24 +193,58 @@ export function AgentEditor({
         },
         projectPath ?? undefined,
         overwrite || Boolean(initial),
+        { localError: true },
       );
       onSaved?.(saved);
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setLocalError(
+        /already exists/i.test(message)
+          ? t("agents.idExists", { id: fileId })
+          : message,
+      );
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="space-y-3" data-testid="agent-editor">
+    <div className="wrap-anywhere min-w-0 space-y-3" data-testid="agent-editor">
       <div className="grid gap-2">
-        <Label htmlFor="agent-name">{t("providers.name")}</Label>
+        <Label htmlFor="agent-name">{t("agents.displayName")}</Label>
         <Input
           id="agent-name"
           value={profile.name}
           onChange={(event) => update("name", event.target.value)}
         />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="agent-id">{t("agents.fileId")}</Label>
+        <Input
+          id="agent-id"
+          value={profile.id}
+          placeholder={suggestedId}
+          readOnly={Boolean(initial)}
+          spellCheck={false}
+          aria-invalid={Boolean(idError)}
+          aria-describedby={idError || !initial ? "agent-id-help" : undefined}
+          onChange={(event) => update("id", event.target.value)}
+        />
+        {idError ? (
+          <p
+            id="agent-id-help"
+            role="alert"
+            className="text-destructive text-xs"
+          >
+            {t(idError)}
+          </p>
+        ) : (
+          !initial && (
+            <p id="agent-id-help" className="text-muted-foreground text-xs">
+              {t("agents.fileIdHint")}
+            </p>
+          )
+        )}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="agent-description">{t("agents.description")}</Label>
@@ -315,23 +377,33 @@ export function AgentEditor({
           <input
             type="checkbox"
             checked={overwrite}
-            onChange={(event) => setOverwrite(event.target.checked)}
+            onChange={(event) => {
+              setOverwrite(event.target.checked);
+              setLocalError(null);
+            }}
           />
           {t("agents.overwrite")}
         </label>
       )}
-      {(localError || error) && (
-        <p className="text-destructive text-sm">{localError || error}</p>
+      {localError && (
+        <p role="alert" className="text-destructive text-sm">
+          {localError}
+        </p>
       )}
       <div className="flex justify-end gap-2">
         {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={saving}
+            onClick={onCancel}
+          >
             {t("chrome.cancel")}
           </Button>
         )}
         <Button
           type="button"
-          disabled={saving || !catalogReady || !profile.name.trim()}
+          disabled={!canSave}
           onClick={() => void onSubmit()}
         >
           {saving ? t("agents.saving") : t("agents.save")}
