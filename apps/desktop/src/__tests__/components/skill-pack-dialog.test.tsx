@@ -568,6 +568,81 @@ describe("ScientificSkillsOnboarding pack actions", () => {
     ).toBe(false);
   });
 
+  it("returns to the same pack without the deleted skill's title or content", async () => {
+    let installed = ["alpha", "beta"].map((folder) =>
+      skill({
+        id: `claude:user:${folder}`,
+        name: `QA ${folder}`,
+        folder,
+        sourcePath: `/skills/${folder}`,
+        sourceFolder: "/imports/qa-pack",
+        sourceUrl: null,
+      }),
+    );
+    useSkillStore.setState({
+      skills: installed,
+      refresh: async () => useSkillStore.setState({ skills: installed }),
+    });
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "list_installed_skills") return installed;
+      if (command === "get_skill_content") return "Alpha instructions";
+      if (command === "skill_delete_managed") {
+        const { entryId } = args as { entryId: string };
+        installed = installed.filter((entry) => entry.id !== entryId);
+      }
+      return [];
+    });
+    await renderDialog();
+    const findSkill = (name: string) =>
+      [...document.querySelectorAll("button")].find(
+        (button) => button.textContent === name,
+      );
+    await act(async () => findSkill("QA alpha")!.click());
+    expect(document.body.textContent).toContain("Alpha instructions");
+    await act(async () => {
+      document
+        .querySelector<HTMLButtonElement>('button[title="Delete skill"]')!
+        .click();
+    });
+    await act(async () => {
+      document
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="skill-delete-confirm"]',
+        )!
+        .click();
+    });
+
+    expect(toastSuccess).toHaveBeenCalledWith("Skill deleted", {
+      description: "QA alpha",
+    });
+    expect(document.body.textContent).not.toContain("Alpha instructions");
+    expect(document.body.textContent).not.toContain("QA alpha");
+    expect(findSkill("QA beta")).toBeDefined();
+  });
+
+  it("gives the description its own row above wrapping actions and a separate close button", async () => {
+    const onClose = vi.fn();
+    await act(async () => {
+      root.render(<ScientificSkillsOnboarding onClose={onClose} />);
+    });
+    const header = document.querySelector('[data-slot="dialog-header"]')!;
+    const toolbar = header.querySelector('[data-testid="skill-pack-update"]')!
+      .parentElement!;
+    expect(toolbar.classList.contains("flex-wrap")).toBe(true);
+    expect(toolbar.parentElement!.classList.contains("flex-col")).toBe(true);
+    expect(
+      toolbar.previousElementSibling!.querySelector(
+        '[data-slot="dialog-description"]',
+      ),
+    ).not.toBeNull();
+    const close = [...document.querySelectorAll("button")].find(
+      (button) => button.textContent === "Close",
+    )!;
+    expect(header.contains(close)).toBe(false);
+    await act(async () => close.click());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps uninstall-all inside the overflow menu and offers folder, zip, and link import", async () => {
     await renderDialog();
     const more = document.body.querySelector('[data-testid="skill-pack-more"]');
