@@ -31,6 +31,8 @@ struct CatalogCacheFile {
 struct CachedCatalog {
     fetched_at_ms: i64,
     models: Vec<ProviderModel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    client_version: Option<String>,
 }
 
 pub fn bundled_chatgpt_models() -> Vec<ProviderModel> {
@@ -189,6 +191,7 @@ pub fn save_cached_models(id: &str, models: &[ProviderModel]) -> Result<(), Stri
         CachedCatalog {
             fetched_at_ms: now_ms(),
             models: models.to_vec(),
+            client_version: (id == CHATGPT_OFFICIAL_ID).then(resolve_codex_client_version),
         },
     );
     let json = serde_json::to_string_pretty(&file)
@@ -423,6 +426,12 @@ fn load_cached_if_fresh(id: &str) -> Option<Vec<ProviderModel>> {
     }
     if cached.models.is_empty() {
         return None;
+    }
+    if id == CHATGPT_OFFICIAL_ID {
+        let current_version = resolve_codex_client_version();
+        if cached.client_version.as_deref() != Some(current_version.as_str()) {
+            return None;
+        }
     }
     Some(with_known_reasoning_efforts(id, cached.models))
 }
@@ -664,6 +673,36 @@ mod tests {
             url.contains("client_version=0.180.1"),
             "expected resolved client_version in {url}"
         );
+    }
+
+    #[test]
+    fn chatgpt_fresh_cache_invalidates_when_client_version_changes() {
+        let (_dir, _guard) = isolate_provider_dirs();
+        let previous = std::env::var("LOCALPRISM_CODEX_CLIENT_VERSION").ok();
+        std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", "0.155.0");
+        save_cached_models(
+            CHATGPT_OFFICIAL_ID,
+            &[catalog_model("gpt-6-astra", Vec::new(), true)],
+        )
+        .expect("save chatgpt cache");
+
+        let fresh = load_cached_if_fresh(CHATGPT_OFFICIAL_ID)
+            .expect("matching client_version should keep the fresh cache");
+        assert_eq!(fresh[0].id, "gpt-6-astra");
+
+        std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", "0.179.0");
+        assert!(
+            load_cached_if_fresh(CHATGPT_OFFICIAL_ID).is_none(),
+            "client_version change must invalidate the fresh ChatGPT catalog cache"
+        );
+        let offline = load_cached(CHATGPT_OFFICIAL_ID)
+            .expect("offline fallback should still return the previous catalog");
+        assert_eq!(offline[0].id, "gpt-6-astra");
+
+        match previous {
+            Some(value) => std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", value),
+            None => std::env::remove_var("LOCALPRISM_CODEX_CLIENT_VERSION"),
+        }
     }
 
     #[test]
