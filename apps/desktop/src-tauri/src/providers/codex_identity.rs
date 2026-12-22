@@ -4,7 +4,9 @@
 //! A hardcoded stale version hides newer GPT models that the locally installed
 //! Codex CLI already knows about.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::SystemTime;
 
 /// Last-resort version when LocalPrism cannot see a local Codex install.
 pub const FALLBACK_CODEX_CLIENT_VERSION: &str = "0.155.0";
@@ -32,8 +34,49 @@ pub fn chatgpt_models_url() -> String {
     )
 }
 
+struct CachedModelsCacheVersion {
+    path: PathBuf,
+    modified: SystemTime,
+    len: u64,
+    version: Option<String>,
+}
+
+fn models_cache_version_store() -> &'static Mutex<Option<CachedModelsCacheVersion>> {
+    static STORE: OnceLock<Mutex<Option<CachedModelsCacheVersion>>> = OnceLock::new();
+    STORE.get_or_init(|| Mutex::new(None))
+}
+
 fn version_from_models_cache() -> Option<String> {
     let path = models_cache_path()?;
+    let metadata = std::fs::metadata(&path).ok()?;
+    let modified = metadata.modified().ok()?;
+    let len = metadata.len();
+
+    {
+        let guard = models_cache_version_store()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(cached) = guard.as_ref() {
+            if cached.path == path && cached.modified == modified && cached.len == len {
+                return cached.version.clone();
+            }
+        }
+    }
+
+    let version = read_client_version_from_models_cache(&path);
+    let mut guard = models_cache_version_store()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *guard = Some(CachedModelsCacheVersion {
+        path,
+        modified,
+        len,
+        version: version.clone(),
+    });
+    version
+}
+
+fn read_client_version_from_models_cache(path: &Path) -> Option<String> {
     let json = std::fs::read_to_string(path).ok()?;
     let value: serde_json::Value = serde_json::from_str(&json).ok()?;
     normalize_client_version(value.get("client_version")?.as_str()?)
@@ -132,6 +175,32 @@ mod tests {
             resolve_codex_client_version(),
             FALLBACK_CODEX_CLIENT_VERSION
         );
+
+        restore_env(CLIENT_VERSION_ENV, previous_override);
+        restore_env("CODEX_HOME", previous_home);
+    }
+
+    #[test]
+    fn models_cache_reread_when_file_metadata_changes() {
+        let _guard = crate::providers::paths::lock_provider_env();
+        let previous_override = std::env::var(CLIENT_VERSION_ENV).ok();
+        let previous_home = std::env::var("CODEX_HOME").ok();
+        let temp = tempfile::tempdir().unwrap();
+        let cache_path = temp.path().join("models_cache.json");
+        std::fs::write(&cache_path, r#"{"client_version":"0.179.0","models":[]}"#).unwrap();
+        std::env::remove_var(CLIENT_VERSION_ENV);
+        std::env::set_var("CODEX_HOME", temp.path());
+
+        assert_eq!(resolve_codex_client_version(), "0.179.0");
+        assert_eq!(resolve_codex_client_version(), "0.179.0");
+
+        std::fs::write(
+            &cache_path,
+            r#"{"client_version":"0.180.0","models":[],"etag":"refresh"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(resolve_codex_client_version(), "0.180.0");
 
         restore_env(CLIENT_VERSION_ENV, previous_override);
         restore_env("CODEX_HOME", previous_home);
