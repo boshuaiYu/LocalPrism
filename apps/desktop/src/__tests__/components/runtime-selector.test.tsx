@@ -1655,6 +1655,50 @@ describe("ChatComposer provider wiring", () => {
     }
   });
 
+  it("keeps the measured model menu inside the window on open and resize", async () => {
+    const view = mountLayeredComposer("tab-model-position");
+    const measure = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    try {
+      vi.stubGlobal("innerWidth", 1056);
+      let buttonX = 689;
+      measure.mockImplementation(function (this: HTMLElement) {
+        if (this.dataset.testid === "composer-model-trigger") {
+          return new DOMRect(buttonX, 640, 124, 32);
+        }
+        if (this.dataset.testid === "composer-model-picker") {
+          return new DOMRect(0, 0, 448, 360);
+        }
+        return new DOMRect();
+      });
+      await view.paint(<ChatComposer />);
+      const trigger = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="composer-model-trigger"]',
+      );
+      await act(async () => trigger!.click());
+      const menu = document.querySelector<HTMLElement>(
+        '[data-testid="composer-model-picker"]',
+      );
+      expect(menu?.style.left).toBe("600px");
+      expect(menu?.style.bottom).toBe(`${window.innerHeight - 640 + 4}px`);
+
+      vi.stubGlobal("innerWidth", 826);
+      await act(async () => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(menu?.style.left).toBe("370px");
+
+      buttonX = 120;
+      await act(async () => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(menu?.style.left).toBe("120px");
+    } finally {
+      measure.mockRestore();
+      vi.unstubAllGlobals();
+      await view.cleanup();
+    }
+  });
+
   it("shows the model tooltip while the chip is disabled", async () => {
     const view = mountLayeredComposer("tab-streaming", true);
     try {
@@ -1698,7 +1742,7 @@ describe("ChatComposer provider wiring", () => {
     }
   });
 
-  it("truncates a long model chip at the wide breakpoint without clipping the context ring", async () => {
+  it("keeps the full model and effort alongside the context ring in a wide composer", async () => {
     const chatSnapshot = useClaudeChatStore.getState();
     const setupSnapshot = useClaudeSetupStore.getState();
     const documentSnapshot = useDocumentStore.getState();
@@ -1807,15 +1851,8 @@ describe("ChatComposer provider wiring", () => {
       const meter = container.querySelector(
         '[data-testid="chat-token-meter-trigger"]',
       );
-      expect(controls?.getAttribute("data-layout")).toBe("inline");
-      expect(controls?.className).toContain("flex-nowrap");
-      expect(controls?.className).not.toContain("flex-col");
-      expect(leading?.className.split(/\s+/)).toEqual(
-        expect.arrayContaining(["min-w-0", "flex-1", "overflow-hidden"]),
-      );
-      expect(leading?.className).not.toContain("shrink-0");
-      expect(leading?.contains(modelSlot ?? null)).toBe(true);
-      expect(leading?.contains(trigger ?? null)).toBe(true);
+      expect(controls?.contains(leading)).toBe(true);
+      expect(controls?.contains(modelSlot)).toBe(true);
       expect(leading?.contains(meter ?? null)).toBe(false);
       expect(modelSlot?.className.split(/\s+/)).toEqual(
         expect.arrayContaining([
@@ -1836,7 +1873,9 @@ describe("ChatComposer provider wiring", () => {
       expect(meter?.className.split(/\s+/)).toContain("size-6");
       expect(sendSlot?.className).toContain("shrink-0");
       expect(sendSlot?.previousElementSibling).toBe(contextSlot);
-      expect(contextSlot?.previousElementSibling).toBe(leading);
+      expect(contextSlot?.parentElement?.previousElementSibling).toBe(
+        modelSlot,
+      );
       const triggerClasses = trigger?.className.split(/\s+/) ?? [];
       expect(triggerClasses).toContain("shrink-0");
       expect(triggerClasses).not.toContain("overflow-hidden");
@@ -1864,7 +1903,7 @@ describe("ChatComposer provider wiring", () => {
     }
   });
 
-  it("keeps the context ring on the toolbar row when the composer is narrow", async () => {
+  it("wraps the model, context and send together and preserves the approval and agent icons", async () => {
     const chatSnapshot = useClaudeChatStore.getState();
     const setupSnapshot = useClaudeSetupStore.getState();
     const documentSnapshot = useDocumentStore.getState();
@@ -1879,7 +1918,10 @@ describe("ChatComposer provider wiring", () => {
       observe(target: Element) {
         Object.defineProperty(target, "clientWidth", {
           configurable: true,
-          value: 360,
+          value:
+            target.getAttribute("data-testid") === "composer-controls-model"
+              ? 128
+              : 254,
         });
         this.callback([], this);
       }
@@ -1892,8 +1934,8 @@ describe("ChatComposer provider wiring", () => {
     useProviderStore.setState({
       models: [
         {
-          id: "gpt-5.4-extra",
-          displayName: "GPT-5.4 Extra",
+          id: "gpt-6.3-astra",
+          displayName: "GPT-6.3-Astra",
           reasoningEfforts: ["low", "medium", "high"],
           isDefault: true,
         },
@@ -1924,15 +1966,15 @@ describe("ChatComposer provider wiring", () => {
           projectPath: "C:/project",
           runtime: "claude",
           chatPeer: "claude",
-          runtimeModel: "gpt-5.4-extra",
-          reasoningEffort: "high",
+          runtimeModel: "gpt-6.3-astra",
+          reasoningEffort: "medium",
           providerKey: null,
         },
       ],
       activeTabId: "tab-narrow",
       activeProjectPath: "C:/project",
-      selectedModel: "gpt-5.4-extra",
-      effortLevel: "high",
+      selectedModel: "gpt-6.3-astra",
+      effortLevel: "medium",
       selectedProviderCredentialId: CLAUDE_CODE_PROVIDER_ID,
       selectedProviderModels: {},
       messages: [],
@@ -1966,32 +2008,36 @@ describe("ChatComposer provider wiring", () => {
         '[data-testid="composer-controls-context"]',
       );
       const sendSlot = container.querySelector('[data-testid="composer-send"]');
-      expect(controls?.getAttribute("data-layout")).toBe("inline");
-      expect(controls?.className).toContain("flex-nowrap");
-      expect(controls?.className).not.toContain("flex-col");
-      expect(leading?.contains(modelSlot ?? null)).toBe(true);
-      expect(leading?.contains(sendSlot ?? null)).toBe(false);
-      expect(leading?.contains(contextSlot ?? null)).toBe(false);
-      expect(modelSlot?.className.split(/\s+/)).toEqual(
-        expect.arrayContaining([
-          "min-w-0",
-          "max-w-full",
-          "flex-1",
-          "overflow-hidden",
-        ]),
+      expect(controls?.classList.contains("flex-wrap")).toBe(true);
+      const approval = leading?.querySelector(
+        '[aria-label^="Approval policy "]',
+      );
+      const agent = leading?.querySelector('[data-tour="tour-agent-switch"]');
+      expect(approval?.classList.contains("shrink-0")).toBe(true);
+      expect(approval?.textContent).toMatch(
+        /Allow edits|Full access|Plan only/,
+      );
+      for (const button of [approval, agent]) {
+        expect(
+          button?.querySelector("svg")?.classList.contains("shrink-0"),
+        ).toBe(true);
+      }
+      expect(modelSlot?.parentElement).toBe(leading?.nextElementSibling);
+      expect(modelSlot?.nextElementSibling).toBe(contextSlot?.parentElement);
+      const trigger = modelSlot?.querySelector(
+        '[data-testid="composer-model-trigger"]',
       );
       expect(
-        modelSlot
-          ?.querySelector("[data-testid='composer-model-name']")
-          ?.className.split(/\s+/),
-      ).not.toContain("truncate");
+        trigger?.querySelector("[data-testid='composer-model-name']")
+          ?.textContent,
+      ).toBe("GPT-6.3-Astra");
       expect(
-        modelSlot
-          ?.querySelector('[data-testid="composer-model-trigger"]')
-          ?.getAttribute("data-model-form"),
-      ).toBe("full");
+        trigger?.querySelector("[data-testid='composer-model-effort']"),
+      ).toBeNull();
+      expect(trigger?.getAttribute("aria-label")).toBe(
+        "Switch model GPT-6.3-Astra · Medium",
+      );
       expect(contextSlot?.className).not.toContain("flex-1");
-      expect(leading?.nextElementSibling).toBe(contextSlot);
       expect(contextSlot?.nextElementSibling).toBe(sendSlot);
       expect(
         contextSlot?.querySelector('[data-testid="chat-token-meter-trigger"]'),
@@ -2013,7 +2059,7 @@ describe("ChatComposer provider wiring", () => {
     }
   });
 
-  it("collapses a narrow model chip without slicing the model name", async () => {
+  it("keeps a long model name in a compact chip with the full name and effort in the tooltip", async () => {
     const chatSnapshot = useClaudeChatStore.getState();
     const setupSnapshot = useClaudeSetupStore.getState();
     const documentSnapshot = useDocumentStore.getState();
@@ -2114,26 +2160,19 @@ describe("ChatComposer provider wiring", () => {
       const trigger = container.querySelector(
         '[data-testid="composer-model-trigger"]',
       );
-      const expected = composerModelChipPlan({
-        slotPx: 110,
-        modelLabel: "deepseek-v4-flash",
-        effortLabel: "Low",
-        hasIcon: true,
-      });
-      expect(expected).not.toBe("full");
-      expect(trigger?.getAttribute("data-model-form")).toBe(expected);
+      expect(trigger?.getAttribute("data-model-form")).toBe("model");
       expect(trigger?.getAttribute("title")).toBeNull();
       expect(trigger?.getAttribute("aria-label")).toBe(
         "Switch model deepseek-v4-flash · Low",
       );
+      const name = trigger?.querySelector(
+        "[data-testid='composer-model-name']",
+      );
+      expect(name?.textContent).toBe("deepseek-v4-flash");
+      expect(name?.classList.contains("truncate")).toBe(true);
       expect(
-        trigger?.querySelector("[data-testid='composer-model-name']"),
+        trigger?.querySelector("[data-testid='composer-model-effort']"),
       ).toBeNull();
-      expect(trigger?.textContent ?? "").not.toContain("deepseek");
-      expect(
-        trigger?.querySelector("[data-testid='composer-model-effort']")
-          ?.textContent,
-      ).toBe("Low");
       if (!(trigger instanceof HTMLButtonElement)) {
         throw new Error("Composer model trigger not found");
       }

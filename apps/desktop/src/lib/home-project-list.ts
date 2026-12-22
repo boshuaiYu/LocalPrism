@@ -1,6 +1,11 @@
 export type HomeProjectListState = "empty" | "no-results" | "list";
 
-export const OPEN_FOLDER_HINT = "Open Folder uses your system folder picker.";
+export function searchShortcutLabel(): string {
+  return typeof navigator !== "undefined" &&
+    /Mac|iPhone|iPad/i.test(navigator.platform)
+    ? "⌘K"
+    : "Ctrl+K";
+}
 
 export function homeProjectListState(input: {
   recentCount: number;

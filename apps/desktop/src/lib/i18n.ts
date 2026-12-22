@@ -5,6 +5,53 @@ const en = {
   "language.zh": "中文",
   "language.en": "English",
 
+  "home.tagline": "AI-powered academic writing workspace",
+  "home.newProject": "New Project",
+  "home.openFolder": "Open Folder",
+  "home.folderHint": "Open Folder uses your system folder picker.",
+  "home.chooseFolder": "Open Project Folder",
+  "home.openFailed": "Failed to open project folder",
+  "home.recentFailed": "Failed to open recent project",
+  "home.recent": "Recent Projects",
+  "home.search": "Search",
+  "home.empty": "No projects yet",
+  "home.emptyHelp":
+    "Create a paper from a template, or open a folder you already have on disk.",
+  "home.noMatch": "No matching projects",
+  "home.noMatchHelp": "Nothing in Recent Projects matches “{{query}}”.",
+  "home.clearSearch": "Clear search",
+  "home.createTitle": "Create New Project",
+  "home.createPrompt": "How would you like to start?",
+  "home.guided": "Guided Setup",
+  "home.guidedHelp": "Pick a template and let AI help you get started",
+  "home.recommended": "Recommended",
+  "home.blank": "Blank Document",
+  "home.blankHelp": "Start with an empty LaTeX file",
+  "home.removeTitle": "Remove Project",
+  "home.removePrompt":
+    'Remove "{{name}}" from Recent Projects? The project files will stay on disk.',
+  "home.remove": "Remove",
+  "home.removeNamed": "Remove {{name}}",
+  "home.preview": "{{name}} preview",
+  "home.updatedRecently": "Updated recently",
+  "home.updatedNow": "Updated just now",
+  "home.updatedMinutes": "Updated {{count}}m ago",
+  "home.updatedHours": "Updated {{count}}h ago",
+  "home.updatedDays": "Updated {{count}}d ago",
+  "home.updatedDate": "Updated {{date}}",
+  "home.pdfReady": "PDF ready",
+  "home.source": "Source",
+
+  "templates.search": "Search templates...  {{shortcut}}",
+  "templates.results": 'Results for "{{query}}"',
+  "templates.empty": "No templates found",
+  "templates.emptyHelp": "Try a different search term or category",
+  "templates.all": "All Templates",
+  "templates.academic": "Academic",
+  "templates.professional": "Professional",
+  "templates.creative": "Creative",
+  "templates.starter": "Starter",
+
   "settings.title": "Settings",
   "settings.description":
     "Configure providers, skills, custom agents, and preview features.",
@@ -15,6 +62,9 @@ const en = {
   "settings.updates": "Updates",
 
   "chrome.settings": "Settings",
+  "chrome.systemTheme": "System theme",
+  "chrome.lightMode": "Light mode",
+  "chrome.darkMode": "Dark mode",
   "chrome.gettingStarted": "Getting Started",
   "chrome.files": "Files",
   "chrome.refresh": "Refresh",
@@ -268,6 +318,9 @@ const en = {
   "agents.checkingSkills": "Checking installed skills…",
   "agents.edit": "Edit",
   "agents.delete": "Delete",
+  "agents.deleteTitle": "Delete agent?",
+  "agents.deleteConfirm":
+    "Delete “{{name}}” ({{scope}} · {{id}}) and its file? This cannot be undone.",
 
   "approvals.label": "Runtime approval",
   "approvals.kind": "{{runtime}} approval",
@@ -449,6 +502,20 @@ const en = {
     "Skills help paper workflows. Default packs such as {{packs}} include PaperSpine-style helpers the agent can use while drafting and revising a paper.",
 
   "editor.openIn": "Open in Editor",
+  "editor.moreTools": "More editor tools",
+  "editor.bold": "Bold (\\textbf)",
+  "editor.italic": "Italic (\\textit)",
+  "editor.code": "Code (\\texttt)",
+  "editor.section": "Section",
+  "editor.subsection": "Subsection",
+  "editor.listItem": "List item",
+  "editor.inlineMath": "Inline math ($...$)",
+  "editor.displayMath": "Display math (\\[...\\])",
+  "editor.citation": "Insert or edit citation (\\cite)",
+  "editor.toggleVim": "Toggle Vim mode",
+  "editor.zoomIn": "Zoom in",
+  "editor.zoomOut": "Zoom out",
+  "editor.crop": "Crop",
   "editor.openWith": "Open in {{name}}",
   "editor.choose": "Choose editor",
   "editor.noneFound": "No editors found",
@@ -498,7 +565,7 @@ const en = {
   "chat.placeholder": "Ask me anything (/ for commands, @ to mention)",
 
   "skills.catalogBody":
-    "Skills stay in claude-home/skills, grouped by pack: PaperSpine, academic-research-skills, nature-skills, and paper-humanizer-skill. Update refreshes the selected pack. Update all refreshes these default packs and imported packs, without touching unrelated skills. {{count}} skills across {{packs}} packs.",
+    "Skills stay in claude-home/skills, grouped by pack: PaperSpine, academic-research-skills, nature-skills, and paper-humanizer-skill. Update refreshes the selected pack. Update all refreshes these default packs and imported packs, without touching unrelated skills. Skills ({{count}}) · Packs ({{packs}})",
   "skills.installedBadge": "{{count}} installed",
   "skills.update": "Update",
   "skills.updateAll": "Update all",
@@ -595,6 +662,15 @@ const en = {
   "agents.default": "Default",
   "agents.select": "Select custom agent",
   "agents.selectNamed": "Select custom agent {{name}}",
+  "agents.displayName": "Display name",
+  "agents.fileId": "File ID",
+  "agents.fileIdHint":
+    "Leave blank to use the suggested ID, or enter lowercase English letters, digits, hyphens or underscores.",
+  "agents.invalidId":
+    "File ID can only contain lowercase English letters, digits, hyphens and underscores.",
+  "agents.reservedId": "This file ID is reserved. Choose another ID.",
+  "agents.idExists":
+    "An agent with file ID “{{id}}” already exists in this scope. Choose another ID or enable overwrite.",
   "agents.description": "Description",
   "agents.scope": "Scope",
   "agents.user": "User",
@@ -616,7 +692,7 @@ const en = {
     "No compatible skills for this scope. Import skills in the Skills tab first, or switch Scope to User.",
   "agents.save": "Save agent",
   "agents.saving": "Saving…",
-  "agents.overwrite": "Overwrite if an agent with the same name already exists",
+  "agents.overwrite": "Overwrite an agent with the same file ID in this scope",
   "agents.projectBadge": "(project)",
 
   "teach.enable": "Enable LaTeX teaching",
@@ -659,6 +735,51 @@ const zh: Record<MessageKey, string> = {
   "language.zh": "中文",
   "language.en": "English",
 
+  "home.tagline": "AI 学术写作工作区",
+  "home.newProject": "新建项目",
+  "home.openFolder": "打开文件夹",
+  "home.folderHint": "点击“打开文件夹”，在系统窗口中选择项目文件夹。",
+  "home.chooseFolder": "打开项目文件夹",
+  "home.openFailed": "无法打开项目文件夹",
+  "home.recentFailed": "无法打开最近的项目",
+  "home.recent": "最近项目",
+  "home.search": "搜索",
+  "home.empty": "暂无项目",
+  "home.emptyHelp": "从模板新建文稿，或打开本地已有的项目文件夹。",
+  "home.noMatch": "没有匹配的项目",
+  "home.noMatchHelp": "最近项目中没有与“{{query}}”匹配的项目。",
+  "home.clearSearch": "清除搜索",
+  "home.createTitle": "新建项目",
+  "home.createPrompt": "请选择创建方式。",
+  "home.guided": "引导创建",
+  "home.guidedHelp": "选择模板，让 AI 帮你开始写作",
+  "home.recommended": "推荐",
+  "home.blank": "空白文档",
+  "home.blankHelp": "从空白 LaTeX 文件开始",
+  "home.removeTitle": "移除最近项目",
+  "home.removePrompt": "从最近项目中移除“{{name}}”吗？项目文件会保留在磁盘上。",
+  "home.remove": "移除",
+  "home.removeNamed": "移除 {{name}}",
+  "home.preview": "{{name}} 预览",
+  "home.updatedRecently": "最近更新",
+  "home.updatedNow": "刚刚更新",
+  "home.updatedMinutes": "{{count}} 分钟前更新",
+  "home.updatedHours": "{{count}} 小时前更新",
+  "home.updatedDays": "{{count}} 天前更新",
+  "home.updatedDate": "{{date}}更新",
+  "home.pdfReady": "PDF 已就绪",
+  "home.source": "源文件",
+
+  "templates.search": "搜索模板…  {{shortcut}}",
+  "templates.results": "“{{query}}”的搜索结果",
+  "templates.empty": "没有找到模板",
+  "templates.emptyHelp": "请尝试其他关键词或分类",
+  "templates.all": "全部模板",
+  "templates.academic": "学术",
+  "templates.professional": "专业文档",
+  "templates.creative": "创意",
+  "templates.starter": "入门",
+
   "settings.title": "设置",
   "settings.description": "配置服务商、技能、自定义智能体和实验功能。",
   "settings.providers": "服务商",
@@ -668,6 +789,9 @@ const zh: Record<MessageKey, string> = {
   "settings.updates": "更新",
 
   "chrome.settings": "设置",
+  "chrome.systemTheme": "跟随系统主题",
+  "chrome.lightMode": "浅色模式",
+  "chrome.darkMode": "深色模式",
   "chrome.gettingStarted": "入门指南",
   "chrome.files": "文件",
   "chrome.refresh": "刷新",
@@ -901,6 +1025,9 @@ const zh: Record<MessageKey, string> = {
   "agents.checkingSkills": "正在检查已安装的技能…",
   "agents.edit": "编辑",
   "agents.delete": "删除",
+  "agents.deleteTitle": "删除智能体？",
+  "agents.deleteConfirm":
+    "确定删除智能体「{{name}}」（{{scope}} · {{id}}）及其文件吗？此操作不可撤销。",
 
   "approvals.label": "运行时批准",
   "approvals.kind": "{{runtime}} 批准",
@@ -1072,6 +1199,20 @@ const zh: Record<MessageKey, string> = {
     "技能会协助文稿写作。默认技能包（例如 {{packs}}）包含 PaperSpine 风格的助手，智能体起草和修改文稿时可以使用。",
 
   "editor.openIn": "在编辑器中打开",
+  "editor.moreTools": "更多编辑工具",
+  "editor.bold": "粗体 (\\textbf)",
+  "editor.italic": "斜体 (\\textit)",
+  "editor.code": "代码 (\\texttt)",
+  "editor.section": "节",
+  "editor.subsection": "小节",
+  "editor.listItem": "列表项",
+  "editor.inlineMath": "行内公式 ($...$)",
+  "editor.displayMath": "行间公式 (\\[...\\])",
+  "editor.citation": "插入或编辑引用 (\\cite)",
+  "editor.toggleVim": "切换 Vim 模式",
+  "editor.zoomIn": "放大",
+  "editor.zoomOut": "缩小",
+  "editor.crop": "裁剪",
   "editor.openWith": "在 {{name}} 中打开",
   "editor.choose": "选择编辑器",
   "editor.noneFound": "未找到编辑器",
@@ -1212,6 +1353,14 @@ const zh: Record<MessageKey, string> = {
   "agents.default": "默认智能体",
   "agents.select": "选择自定义智能体",
   "agents.selectNamed": "选择自定义智能体 {{name}}",
+  "agents.displayName": "显示名称",
+  "agents.fileId": "文件 ID",
+  "agents.fileIdHint":
+    "留空使用建议的 ID，也可以自行填写。仅限小写英文字母、数字、连字符和下划线。",
+  "agents.invalidId": "文件 ID 只能包含小写英文字母、数字、连字符和下划线。",
+  "agents.reservedId": "此文件 ID 为保留名称，请使用其他 ID。",
+  "agents.idExists":
+    "当前范围内已有文件 ID 为「{{id}}」的智能体，请更换 ID 或勾选覆盖。",
   "agents.description": "说明",
   "agents.scope": "范围",
   "agents.user": "用户",
@@ -1233,7 +1382,7 @@ const zh: Record<MessageKey, string> = {
     "当前范围没有兼容的技能。请先在“技能”页导入，或把范围改成用户。",
   "agents.save": "保存智能体",
   "agents.saving": "正在保存…",
-  "agents.overwrite": "若已有同名智能体则覆盖",
+  "agents.overwrite": "覆盖当前范围内文件 ID 相同的智能体",
   "agents.projectBadge": "（项目）",
 
   "teach.enable": "启用 LaTeX 教学",
@@ -1279,12 +1428,21 @@ function interpolate(
   );
 }
 
+const enSingular: Partial<Record<MessageKey, string>> = {
+  "env.skillCount": "{{count}} skill",
+  "env.packsInstalledCount":
+    "PaperSpine and default skill packs installed · {{count}} skill",
+};
+
 export function translate(
   language: UiLanguage,
   key: MessageKey,
   vars?: Record<string, string | number>,
 ): string {
   const table = language === "zh" ? zh : en;
+  if (language === "en" && vars?.count === 1 && enSingular[key]) {
+    return interpolate(enSingular[key], vars);
+  }
   return interpolate(table[key] ?? en[key], vars);
 }
 

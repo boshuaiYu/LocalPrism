@@ -149,6 +149,55 @@ describe("ProductTour", () => {
     window.removeEventListener("localprism-product-tour", onCue);
   });
 
+  it("scrolls each target into view and remeasures the card when going back", async () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    let height = 199;
+    const list = document.createElement("nav");
+    list.dataset.tour = "tour-skill-categories";
+    let top = 813;
+    list.scrollIntoView = vi.fn(() => {
+      top = 180;
+    });
+    list.getBoundingClientRect = () => domRect(32, top, 256, 410);
+    const agent = document.createElement("button");
+    agent.dataset.tour = "tour-agent-switch";
+    agent.getBoundingClientRect = () => domRect(550, 685, 23, 28);
+    agent.scrollIntoView = vi.fn();
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      return this.getAttribute("aria-labelledby") === "product-tour-title"
+        ? domRect(0, 0, 352, height)
+        : original.call(this);
+    };
+    try {
+      container.before(list, agent);
+      await renderTour();
+      const advance = async (direction = "next") => {
+        await act(async () => {
+          tour()!
+            .querySelector<HTMLButtonElement>(
+              `[data-testid="product-tour-${direction}"]`,
+            )!
+            .click();
+        });
+      };
+      const card = () => tour()!.querySelector<HTMLElement>('[role="dialog"]')!;
+      for (let i = 0; i < 6; i++) await advance();
+      expect(list.scrollIntoView).toHaveBeenCalled();
+      expect(parseFloat(card().style.left)).toBeGreaterThan(288);
+      for (let i = 0; i < 4; i++) await advance();
+      expect(parseFloat(card().style.top) + height).toBeLessThan(685);
+      await advance();
+      height = 238;
+      await advance("back");
+      expect(agent.scrollIntoView).toHaveBeenCalledTimes(2);
+      expect(parseFloat(card().style.top) + height).toBeLessThan(685);
+    } finally {
+      list.remove();
+      agent.remove();
+      HTMLElement.prototype.getBoundingClientRect = original;
+    }
+  });
+
   it("keeps a followed dialog open when Next is clicked", async () => {
     const onOpenChange = vi.fn();
     await act(async () => {

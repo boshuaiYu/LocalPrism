@@ -9,6 +9,16 @@ import {
 import type { AgentProfile, RuntimeKind, SkillScope } from "@/runtime/types";
 import { useSettingsStore } from "@/stores/settings-store";
 
+interface AgentMutationOptions {
+  /** The initiating form displays the error and discards it when closed. */
+  localError?: boolean;
+}
+
+function mutationError(error: unknown, options?: AgentMutationOptions) {
+  if (options?.localError) return null;
+  return error instanceof Error ? error.message : String(error);
+}
+
 export interface AgentStoreState {
   agents: AgentProfile[];
   loading: boolean;
@@ -18,8 +28,13 @@ export interface AgentStoreState {
     profile: AgentProfile,
     projectPath: string | undefined,
     overwrite: boolean,
+    options?: AgentMutationOptions,
   ) => Promise<AgentProfile>;
-  remove: (profile: AgentProfile, projectPath?: string) => Promise<void>;
+  remove: (
+    profile: AgentProfile,
+    projectPath?: string,
+    options?: AgentMutationOptions,
+  ) => Promise<void>;
   getOne: (
     runtime: RuntimeKind,
     scope: SkillScope,
@@ -107,7 +122,7 @@ export const useAgentStore = create<AgentStoreState>((set, get) => ({
     }
   },
 
-  save: async (profile, projectPath, overwrite) => {
+  save: async (profile, projectPath, overwrite, options) => {
     set({ loading: true, error: null });
     try {
       const saved = await invoke<AgentProfile>("save_agent", {
@@ -118,15 +133,12 @@ export const useAgentStore = create<AgentStoreState>((set, get) => ({
       await get().refresh(profile.runtime, projectPath);
       return saved;
     } catch (error) {
-      set({
-        loading: false,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      set({ loading: false, error: mutationError(error, options) });
       throw error;
     }
   },
 
-  remove: async (profile, projectPath) => {
+  remove: async (profile, projectPath, options) => {
     set({ loading: true, error: null });
     try {
       await invoke("delete_agent", {
@@ -137,10 +149,7 @@ export const useAgentStore = create<AgentStoreState>((set, get) => ({
       });
       await get().refresh(profile.runtime, projectPath);
     } catch (error) {
-      set({
-        loading: false,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      set({ loading: false, error: mutationError(error, options) });
       throw error;
     }
   },

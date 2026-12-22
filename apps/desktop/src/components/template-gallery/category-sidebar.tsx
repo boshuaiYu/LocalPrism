@@ -16,12 +16,12 @@ import {
 import {
   type TemplateCategory,
   type TemplateSubcategory,
-  CATEGORY_LABELS,
   getCategories,
   getAllTemplates,
   getTemplatesByCategory,
 } from "@/lib/template-registry";
 import { useTemplateStore } from "@/stores/template-store";
+import { useI18n } from "@/lib/use-i18n";
 
 const CATEGORY_ICONS: Record<TemplateCategory, React.ReactNode> = {
   academic: <GraduationCapIcon className="size-4" />,
@@ -44,6 +44,7 @@ const _SUBCATEGORY_ICONS: Record<TemplateSubcategory, React.ReactNode> = {
 };
 
 export function CategorySidebar() {
+  const { t } = useI18n();
   const selectedCategory = useTemplateStore((s) => s.selectedCategory);
   const setSelectedCategory = useTemplateStore((s) => s.setSelectedCategory);
   const allCount = getAllTemplates().length;
@@ -60,7 +61,7 @@ export function CategorySidebar() {
         }`}
       >
         <SparklesIcon className="size-4" />
-        <span className="flex-1">All Templates</span>
+        <span className="flex-1">{t("templates.all")}</span>
         <span className="text-muted-foreground text-xs tabular-nums">
           {allCount}
         </span>
@@ -83,7 +84,7 @@ export function CategorySidebar() {
             }`}
           >
             {CATEGORY_ICONS[cat]}
-            <span className="flex-1">{CATEGORY_LABELS[cat]}</span>
+            <span className="flex-1">{t(`templates.${cat}`)}</span>
             <span className="text-muted-foreground text-xs tabular-nums">
               {count}
             </span>

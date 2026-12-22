@@ -273,13 +273,28 @@ describe("product tour anchors", () => {
       productTourCardPosition(
         { top: 700, left: 20, width: 40, height: 24 },
         { width: 800, height: 760 },
+        { width: 352, height: 200 },
       ).place,
     ).toBe("above");
     expect(
       productTourCardPosition(
         { top: 40, left: 20, width: 80, height: 24 },
         { width: 800, height: 760 },
+        { width: 352, height: 200 },
       ).place,
     ).toBe("below");
+  });
+
+  it("leaves the tall pack list visible beside the card in a narrow window", () => {
+    const list = { top: 160, left: 32, width: 256, height: 460 };
+    const card = { width: 352, height: 214 };
+    const position = productTourCardPosition(
+      list,
+      { width: 826, height: 746 },
+      card,
+    );
+    expect(position.left).toBeGreaterThan(list.left + list.width);
+    expect(position.left + card.width).toBeLessThan(826);
+    expect(position.top + card.height).toBeLessThan(746);
   });
 });
