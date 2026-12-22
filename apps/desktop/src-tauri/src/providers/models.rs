@@ -3,9 +3,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::openai_oauth::{
-    OPENAI_CODEX_CLIENT_VERSION, OPENAI_CODEX_MODELS_ENDPOINT, OPENAI_CODEX_USER_AGENT,
-};
+use super::codex_identity::{chatgpt_models_url, codex_user_agent};
 use super::paths::{models_cache_path, write_secret_json};
 use super::store::{load_index, load_oauth, OAuthKind};
 use super::types::{
@@ -14,7 +12,7 @@ use super::types::{
 };
 
 const CACHE_TTL_MS: i64 = 10 * 60 * 1000;
-const CATALOG_CACHE_SCHEMA: u32 = 4;
+const CATALOG_CACHE_SCHEMA: u32 = 5;
 const ANTHROPIC_MODELS_URL: &str = "https://api.anthropic.com/v1/models";
 const ANTHROPIC_VERSION: &str = "2023-06-01";
 const ANTHROPIC_OAUTH_BETA: &str = "oauth-2025-04-20";
@@ -293,7 +291,7 @@ pub async fn live_chatgpt_models() -> Result<Vec<ProviderModel>, String> {
             "Authorization".to_string(),
             format!("Bearer {}", tokens.access_token),
         ),
-        ("User-Agent".to_string(), OPENAI_CODEX_USER_AGENT.to_string()),
+        ("User-Agent".to_string(), codex_user_agent()),
         (
             "originator".to_string(),
             super::openai_oauth::OPENAI_CODEX_ORIGINATOR.to_string(),
@@ -302,9 +300,7 @@ pub async fn live_chatgpt_models() -> Result<Vec<ProviderModel>, String> {
     if let Some(account_id) = tokens.account_id.as_deref() {
         headers.push(("ChatGPT-Account-Id".to_string(), account_id.to_string()));
     }
-    let url = format!(
-        "{OPENAI_CODEX_MODELS_ENDPOINT}?client_version={OPENAI_CODEX_CLIENT_VERSION}"
-    );
+    let url = chatgpt_models_url();
     let value = fetch_json(&url, &headers).await?;
     let parsed = parse_live_models(&value);
     if parsed.is_empty() {
@@ -646,6 +642,22 @@ fn parse_effort_token(value: &serde_json::Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chatgpt_models_url_includes_resolved_client_version() {
+        let _guard = crate::providers::paths::lock_provider_env();
+        let previous = std::env::var("LOCALPRISM_CODEX_CLIENT_VERSION").ok();
+        std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", "0.180.1");
+        let url = chatgpt_models_url();
+        match previous {
+            Some(value) => std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", value),
+            None => std::env::remove_var("LOCALPRISM_CODEX_CLIENT_VERSION"),
+        }
+        assert!(
+            url.contains("client_version=0.180.1"),
+            "expected resolved client_version in {url}"
+        );
+    }
 
     #[test]
     fn live_catalog_filters_internal_models_and_uses_api_default() {

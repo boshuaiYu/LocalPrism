@@ -1,6 +1,4 @@
-use crate::providers::openai_oauth::{
-    OPENAI_CODEX_API_ENDPOINT, OPENAI_CODEX_ORIGINATOR, OPENAI_CODEX_USER_AGENT,
-};
+use crate::providers::openai_oauth::{OPENAI_CODEX_API_ENDPOINT, OPENAI_CODEX_ORIGINATOR};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -2002,7 +2000,10 @@ pub fn responses_headers(
             format!("Bearer {}", credential.access_token),
         ),
         ("Content-Type".into(), "application/json".into()),
-        ("User-Agent".into(), OPENAI_CODEX_USER_AGENT.into()),
+        (
+            "User-Agent".into(),
+            crate::providers::codex_identity::codex_user_agent(),
+        ),
         ("originator".into(), OPENAI_CODEX_ORIGINATOR.into()),
         ("OpenAI-Beta".into(), "responses=experimental".into()),
     ];
