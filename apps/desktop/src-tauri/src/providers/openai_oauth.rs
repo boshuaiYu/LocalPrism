@@ -1,3 +1,4 @@
+use super::codex_identity::codex_user_agent;
 use super::crypto::{decode_jwt_payload, form_encode, pkce_challenge, random_hex};
 use super::store::{load_oauth, save_oauth, OAuthKind};
 use super::types::OAuthTokens;
@@ -10,10 +11,8 @@ pub const OPENAI_AUTH_ISSUER: &str = "https://auth.openai.com";
 pub const OPENAI_CODEX_CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrann";
 pub const OPENAI_CODEX_API_ENDPOINT: &str = "https://chatgpt.com/backend-api/codex/responses";
 pub const OPENAI_CODEX_MODELS_ENDPOINT: &str = "https://chatgpt.com/backend-api/codex/models";
-pub const OPENAI_CODEX_CLIENT_VERSION: &str = "0.155.0";
 pub const OPENAI_CODEX_ORIGINATOR: &str = "codex_cli_rs";
 pub const OPENAI_CODEX_OAUTH_PORT: u16 = 1455;
-pub const OPENAI_CODEX_USER_AGENT: &str = "codex-cli/0.155.0";
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -184,7 +183,7 @@ async fn exchange_code(
         .post(format!("{OPENAI_AUTH_ISSUER}/oauth/token"))
         .header("Accept", "application/json")
         .header("Content-Type", "application/x-www-form-urlencoded")
-        .header("User-Agent", OPENAI_CODEX_USER_AGENT)
+        .header("User-Agent", codex_user_agent())
         .body(body)
         .send()
         .await
@@ -333,7 +332,7 @@ pub async fn refresh_tokens(refresh_token: &str) -> Result<OAuthTokens, String> 
         .post(format!("{OPENAI_AUTH_ISSUER}/oauth/token"))
         .header("Accept", "application/json")
         .header("Content-Type", "application/x-www-form-urlencoded")
-        .header("User-Agent", OPENAI_CODEX_USER_AGENT)
+        .header("User-Agent", codex_user_agent())
         .body(body)
         .send()
         .await

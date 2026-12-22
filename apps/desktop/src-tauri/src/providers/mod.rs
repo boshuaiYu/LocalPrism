@@ -1,4 +1,5 @@
 mod claude_oauth;
+pub(crate) mod codex_identity;
 pub(crate) mod crypto;
 mod env;
 mod models;
