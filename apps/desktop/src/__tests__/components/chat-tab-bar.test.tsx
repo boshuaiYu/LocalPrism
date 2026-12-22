@@ -423,6 +423,50 @@ describe("ChatTabBar runtime badges", () => {
     };
   }
 
+  it("reveals the same active tab after language and earlier title changes", async () => {
+    const restore = installWidthObserver(265);
+    const previous = useSettingsStore.getState().uiLanguage;
+    useSettingsStore.setState({ uiLanguage: "zh" });
+    try {
+      const tabs = Array.from({ length: 8 }, (_, index) =>
+        makeTab(`chat-${index}`, "New Chat", "claude"),
+      );
+      await renderTabs(tabs);
+      await act(async () => {
+        useClaudeChatStore.setState({ activeTabId: "chat-7" });
+      });
+      const active = tabButton(container, "chat-7");
+      expect(active.dataset.fullTitle).toBe("新对话");
+      const scroll = vi.fn();
+      Object.defineProperty(active, "scrollIntoView", { value: scroll });
+
+      await act(async () => {
+        useSettingsStore.setState({ uiLanguage: "en" });
+      });
+      expect(active.dataset.fullTitle).toBe("New Chat");
+      expect(scroll).toHaveBeenCalledWith(
+        expect.objectContaining({ inline: "nearest", block: "nearest" }),
+      );
+
+      scroll.mockClear();
+      await act(async () => {
+        useClaudeChatStore.setState({
+          tabs: [
+            { ...tabs[0], title: "A longer conversation title" },
+            ...tabs.slice(1),
+          ],
+        });
+      });
+      expect(scroll).toHaveBeenCalled();
+      expect(useClaudeChatStore.getState().activeTabId).toBe("chat-7");
+    } finally {
+      restore();
+      await act(async () => {
+        useSettingsStore.setState({ uiLanguage: previous });
+      });
+    }
+  });
+
   it("keeps new-tab, history, and the account chip tight on a wide bar", async () => {
     const restore = installWidthObserver(560);
     try {
