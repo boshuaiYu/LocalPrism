@@ -272,13 +272,16 @@ function ComposerModelChip({
     id: providerId,
     label: providerName,
   });
-  const form = composerModelChipPlan({
+  const plannedForm = composerModelChipPlan({
     slotPx,
     modelLabel: label,
     effortLabel,
     hasIcon: Boolean(iconSrc),
     textPx,
   });
+  // At 80px the padding and chevron still leave room for a model prefix.
+  const form =
+    plannedForm !== "full" && slotPx >= 80 && label ? "model" : plannedForm;
 
   useLayoutEffect(() => {
     const slot = buttonRef.current?.closest(
@@ -380,21 +383,21 @@ function ComposerModelChip({
                 fullLabel ? `Switch model ${fullLabel}` : "Switch model"
               }
               disabled={disabled}
-              className="flex h-8 w-fit shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-full border border-border/80 bg-background/70 px-2.5 text-foreground text-xs transition-colors hover:bg-muted disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-8 w-fit max-w-full shrink-0 items-center gap-1.5 self-start whitespace-nowrap rounded-full border border-border/80 bg-background/70 px-2.5 text-foreground text-xs transition-colors hover:bg-muted disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
               style={{ fontFamily: CHAT_STRIP_FONT_STACK }}
             >
               {form === "icon" && iconSrc ? (
                 <img src={iconSrc} alt="" className="size-3.5 shrink-0" />
               ) : null}
-              {form === "full" ? (
+              {form === "full" || form === "model" ? (
                 <span
                   data-testid="composer-model-name"
-                  className="whitespace-nowrap text-left"
+                  className={cn("text-left", form === "model" && "truncate")}
                 >
                   {label}
                 </span>
               ) : null}
-              {effortLabel && form !== "chevron" ? (
+              {effortLabel && form !== "chevron" && form !== "model" ? (
                 <span
                   data-testid="composer-model-effort"
                   className="shrink-0 whitespace-nowrap text-muted-foreground/60"
@@ -610,14 +613,28 @@ export const ChatComposer: FC<{
     left: 0,
     bottom: 0,
   });
-  // Recalculate popup position when it opens
   useLayoutEffect(() => {
-    if (!modelPickerOpen || !modelButtonRef.current) return;
-    const rect = modelButtonRef.current.getBoundingClientRect();
-    setPickerPos({
-      left: rect.left,
-      bottom: window.innerHeight - rect.top + 4,
-    });
+    const button = modelButtonRef.current;
+    const menu = modelPickerRef.current;
+    if (!modelPickerOpen || !button || !menu) return;
+    const place = () => {
+      const rect = button.getBoundingClientRect();
+      const width = menu.getBoundingClientRect().width;
+      setPickerPos({
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+        bottom: Math.max(8, window.innerHeight - rect.top + 4),
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(button);
+    observer?.observe(menu);
+    return () => {
+      window.removeEventListener("resize", place);
+      observer?.disconnect();
+    };
   }, [modelPickerOpen]);
 
   // API peer's `selectedProviderCredentialId` must point at a real credential
@@ -1546,10 +1563,12 @@ export const ChatComposer: FC<{
         createPortal(
           <div
             ref={modelPickerRef}
-            className="fixed w-[28rem] max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-border bg-popover/95 p-1.5 text-popover-foreground shadow-lg backdrop-blur-sm"
+            data-testid="composer-model-picker"
+            className="fixed w-[28rem] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-border bg-popover/95 p-1.5 text-popover-foreground shadow-lg backdrop-blur-sm"
             style={{
               left: pickerPos.left,
               bottom: pickerPos.bottom,
+              maxHeight: `calc(100vh - ${pickerPos.bottom + 8}px)`,
               zIndex: 9999,
             }}
           >
@@ -1788,12 +1807,11 @@ export const ChatComposer: FC<{
 
           <div
             data-testid="composer-controls"
-            data-layout="inline"
-            className="flex w-full min-w-0 max-w-full shrink-0 flex-nowrap items-center gap-1.5 px-0.5"
+            className="flex w-full min-w-0 shrink-0 flex-wrap items-center gap-1.5 px-0.5"
           >
             <div
               data-testid="composer-controls-leading"
-              className="flex min-w-0 max-w-full flex-1 flex-nowrap items-center gap-1.5 overflow-hidden"
+              className="flex min-w-0 max-w-full flex-wrap items-center gap-1"
             >
               <TooltipIconButton
                 tooltip="Attach files"
@@ -1834,9 +1852,12 @@ export const ChatComposer: FC<{
                   }
                 }}
               />
+            </div>
+            {/* Wrap these controls together so the model keeps a readable label. */}
+            <div className="flex min-w-0 grow basis-48 flex-wrap items-center gap-1.5">
               <div
                 data-testid="composer-controls-model"
-                className="relative flex min-w-0 max-w-full flex-1 basis-0 overflow-hidden"
+                className="relative flex min-w-0 max-w-full flex-1 basis-24 overflow-hidden"
                 style={{ minWidth: composerModelChipChevronPx() }}
               >
                 <ComposerModelChip
@@ -1859,15 +1880,17 @@ export const ChatComposer: FC<{
                   }}
                 />
               </div>
-            </div>
-            <div
-              data-testid="composer-controls-context"
-              className="flex shrink-0"
-            >
-              <ChatTokenMeter />
-            </div>
-            <div data-testid="composer-send" className="shrink-0">
-              {sendButton}
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                <div
+                  data-testid="composer-controls-context"
+                  className="flex shrink-0"
+                >
+                  <ChatTokenMeter />
+                </div>
+                <div data-testid="composer-send" className="shrink-0">
+                  {sendButton}
+                </div>
+              </div>
             </div>
           </div>
         </div>

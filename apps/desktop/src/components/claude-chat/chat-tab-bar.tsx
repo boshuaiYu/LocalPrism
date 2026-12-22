@@ -72,7 +72,7 @@ function sameTabBarItems(left: TabBarItem[], right: TabBarItem[]): boolean {
 }
 
 export function ChatTabBar({ leading }: { leading?: ReactNode }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const tabs = useStoreWithEqualityFn(
     useClaudeChatStore,
     (s) =>
@@ -211,17 +211,23 @@ export function ChatTabBar({ leading }: { leading?: ReactNode }) {
     };
   }, [accountFull, accountProvider, learnLabel, leadingLabel]);
 
-  // Scroll active tab into view when it changes
-  useEffect(() => {
-    const el = scrollRef.current?.querySelector(
-      `[data-tab-id="${activeTabId}"]`,
-    );
-    el?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-      inline: "nearest",
-    });
-  }, [activeTabId]);
+  // A translated or renamed tab can move every tab to its right.
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const active = scroller?.querySelector(`[data-tab-id="${activeTabId}"]`);
+    if (!scroller || !active) return;
+    const reveal = () =>
+      active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    reveal();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(scroller);
+    for (const tab of scroller.children) {
+      observer.observe(tab);
+      if (tab === active) break;
+    }
+    return () => observer.disconnect();
+  }, [activeTabId, language, tabs]);
 
   // Keyboard shortcuts: Ctrl+Tab / Ctrl+Shift+Tab to switch tabs, Ctrl+T new, Ctrl+W close
   useEffect(() => {
