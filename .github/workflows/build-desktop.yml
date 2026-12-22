@@ -128,9 +128,11 @@ jobs:
 
   # ──────────────────────────────────────────────
   # macOS (Apple Silicon)
+  # Ref: https://github.blog/changelog/2026-10-01-github-actions-macos-14-runner-image-retirement/
+  #      macos-14 retired 2026-11-02, macos-15 is the arm64 replacement
   # ──────────────────────────────────────────────
   build-macos:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
