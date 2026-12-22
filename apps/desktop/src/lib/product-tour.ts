@@ -555,30 +555,32 @@ export function productTourShieldRects(
   return rects;
 }
 
-const TOUR_CARD_WIDTH = 352;
-const TOUR_CARD_HEIGHT = 176;
+const TOUR_CARD_MARGIN = 16;
 const TOUR_CARD_GAP = 12;
 
 export function productTourCardPosition(
-  rect: { top: number; left: number; width: number; height: number },
+  rect: TourShieldRect,
   viewport: { width: number; height: number },
-): { top: number; left: number; place: "above" | "below" } {
-  const left = Math.min(
-    Math.max(16, rect.left),
-    Math.max(16, viewport.width - TOUR_CARD_WIDTH - 16),
-  );
-  const belowTop = rect.top + rect.height + TOUR_CARD_GAP;
-  const aboveTop = rect.top - TOUR_CARD_HEIGHT - TOUR_CARD_GAP;
-  const fitsBelow = belowTop + TOUR_CARD_HEIGHT <= viewport.height - 16;
-  const place = fitsBelow || aboveTop < 16 ? "below" : "above";
-  const top =
-    place === "below"
-      ? Math.min(
-          belowTop,
-          Math.max(16, viewport.height - TOUR_CARD_HEIGHT - 16),
-        )
-      : Math.max(16, aboveTop);
-  return { top, left, place };
+  card: { width: number; height: number },
+): { top: number; left: number; place: "above" | "below" | "left" | "right" } {
+  const maxLeft = viewport.width - card.width - TOUR_CARD_MARGIN;
+  const maxTop = viewport.height - card.height - TOUR_CARD_MARGIN;
+  const left = Math.max(TOUR_CARD_MARGIN, Math.min(rect.left, maxLeft));
+  const below = rect.top + rect.height + TOUR_CARD_GAP;
+  const above = rect.top - card.height - TOUR_CARD_GAP;
+  if (below <= maxTop) return { top: below, left, place: "below" };
+  if (above >= TOUR_CARD_MARGIN) return { top: above, left, place: "above" };
+
+  // Tall panels such as the skill pack list leave space beside the target.
+  const top = Math.max(TOUR_CARD_MARGIN, Math.min(rect.top, maxTop));
+  const right = rect.left + rect.width + TOUR_CARD_GAP;
+  const before = rect.left - card.width - TOUR_CARD_GAP;
+  if (right <= maxLeft) return { top, left: right, place: "right" };
+  if (before >= TOUR_CARD_MARGIN) return { top, left: before, place: "left" };
+
+  return rect.top > viewport.height - rect.top - rect.height
+    ? { top: TOUR_CARD_MARGIN, left, place: "above" }
+    : { top: Math.max(TOUR_CARD_MARGIN, maxTop), left, place: "below" };
 }
 
 let overlayActive = false;

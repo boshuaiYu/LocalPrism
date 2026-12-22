@@ -217,15 +217,12 @@ export function AppStatusBar({
         className,
       )}
     >
-      {/* Controls stay on one row until the pane is narrower than the
-          fixed actions (language, Beta, refresh, trailing chrome ≈
-          13.75rem). The version and the update hint share the text row
-          only when both strings fit; otherwise the hint takes the next
-          line. Neither label is ellipsized. */}
+      {/* Reserve a readable line for the version. The actions wrap as a
+          group when their actual width plus the text no longer fits. */}
       <div
         data-testid="app-status-bar-row"
         className={cn(
-          "relative flex min-h-9 w-full min-w-0 items-center gap-1.5 overflow-x-hidden px-2 py-1",
+          "relative flex min-h-9 w-full min-w-0 flex-wrap items-center gap-1.5 overflow-x-hidden px-2 py-1",
           "@max-[13.75rem]/status:flex-col @max-[13.75rem]/status:items-stretch @max-[13.75rem]/status:gap-1 @max-[13.75rem]/status:px-1.5",
         )}
       >
@@ -260,7 +257,7 @@ export function AppStatusBar({
           data-testid="app-status-version"
           data-layout={versionPlan.layout}
           className={cn(
-            "flex min-w-0 flex-1",
+            "flex min-w-0 flex-[1_1_10rem]",
             stacked ? "flex-col items-stretch gap-0.5" : "items-center gap-1.5",
             "@max-[13.75rem]/status:w-full @max-[13.75rem]/status:flex-none",
           )}
@@ -306,8 +303,8 @@ export function AppStatusBar({
         <div
           data-testid="app-status-actions"
           className={cn(
-            "ml-auto flex shrink-0 items-center gap-0.5 [&>*]:shrink-0",
-            "@max-[13.75rem]/status:ml-0 @max-[13.75rem]/status:w-full @max-[13.75rem]/status:flex-wrap",
+            "ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-0.5 [&>*]:shrink-0",
+            "@max-[13.75rem]/status:ml-0 @max-[13.75rem]/status:w-full",
           )}
         >
           <LanguageSwitch compact />

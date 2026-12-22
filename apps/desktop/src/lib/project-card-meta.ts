@@ -1,21 +1,38 @@
+import { translate, type UiLanguage } from "@/lib/i18n";
+
 export type ProjectPreviewKind = "pdf" | "tex" | "empty" | "loading" | "error";
 
-export function formatRelativeUpdated(updatedAt: number, now: number): string {
+export function formatRelativeUpdated(
+  updatedAt: number,
+  now: number,
+  language: UiLanguage = "en",
+): string {
   if (!Number.isFinite(updatedAt) || !Number.isFinite(now)) {
-    return "Updated recently";
+    return translate(language, "home.updatedRecently");
   }
   const delta = Math.max(0, now - updatedAt);
   const minute = 60_000;
   const hour = 60 * minute;
   const day = 24 * hour;
-  if (delta < minute) return "Updated just now";
-  if (delta < hour) return `Updated ${Math.floor(delta / minute)}m ago`;
-  if (delta < day) return `Updated ${Math.floor(delta / hour)}h ago`;
-  if (delta < 7 * day) return `Updated ${Math.floor(delta / day)}d ago`;
-  return `Updated ${new Date(updatedAt).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  })}`;
+  if (delta < minute) return translate(language, "home.updatedNow");
+  if (delta < hour)
+    return translate(language, "home.updatedMinutes", {
+      count: Math.floor(delta / minute),
+    });
+  if (delta < day)
+    return translate(language, "home.updatedHours", {
+      count: Math.floor(delta / hour),
+    });
+  if (delta < 7 * day)
+    return translate(language, "home.updatedDays", {
+      count: Math.floor(delta / day),
+    });
+  return translate(language, "home.updatedDate", {
+    date: new Date(updatedAt).toLocaleDateString(language, {
+      month: "short",
+      day: "numeric",
+    }),
+  });
 }
 
 export function projectPathSubtitle(path: string): string {
@@ -26,13 +43,15 @@ export function projectPathSubtitle(path: string): string {
 
 export function projectPreviewStatus(
   kind: ProjectPreviewKind | null,
+  language: UiLanguage = "en",
 ): string | null {
-  if (kind === "pdf") return "PDF ready";
-  if (kind === "tex") return "Source";
+  if (kind === "pdf") return translate(language, "home.pdfReady");
+  if (kind === "tex") return translate(language, "home.source");
   return null;
 }
 
 export function projectCardMetaLine(input: {
+  language?: UiLanguage;
   path: string;
   updatedAt: number;
   now: number;
@@ -40,9 +59,9 @@ export function projectCardMetaLine(input: {
 }): string {
   const parts = [
     projectPathSubtitle(input.path),
-    formatRelativeUpdated(input.updatedAt, input.now),
+    formatRelativeUpdated(input.updatedAt, input.now, input.language),
   ];
-  const status = projectPreviewStatus(input.preview);
+  const status = projectPreviewStatus(input.preview, input.language);
   if (status) parts.push(status);
   return parts.join(" · ");
 }

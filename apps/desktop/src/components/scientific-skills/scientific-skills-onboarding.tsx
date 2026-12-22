@@ -730,8 +730,8 @@ export function ScientificSkillsOnboarding({
         >
           {/* Header */}
           <DialogHeader className="shrink-0 border-border border-b px-6 py-3">
-            <div className="flex items-center gap-4">
-              <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-[1_1_20rem]">
                 <DialogTitle className="text-sm">
                   {t("settings.skills")}
                 </DialogTitle>
@@ -742,7 +742,7 @@ export function ScientificSkillsOnboarding({
                   })}
                 </DialogDescription>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex max-w-full flex-wrap items-center gap-2">
                 {isInstalled ? (
                   <>
                     <Badge variant="secondary" className="gap-1 text-xs">
@@ -834,7 +834,7 @@ export function ScientificSkillsOnboarding({
           </DialogHeader>
 
           {/* Body — sidebar + detail */}
-          <div className="flex flex-1 overflow-hidden">
+          <div className="flex min-h-0 flex-1 overflow-hidden">
             {/* Category sidebar */}
             <nav
               className="w-64 max-w-64 shrink-0 overflow-hidden border-border border-r"
@@ -916,7 +916,10 @@ export function ScientificSkillsOnboarding({
 
           {/* Footer */}
           <div className="flex shrink-0 items-center justify-between border-border border-t bg-muted/20 px-6 py-2.5">
-            <p className="font-mono text-[11px] text-muted-foreground/60">
+            <p
+              className="min-w-0 truncate font-mono text-[11px] text-muted-foreground/60"
+              title={status?.location ?? undefined}
+            >
               {status?.location ?? "LocalPrism · claude-home/skills"}
             </p>
             <Button

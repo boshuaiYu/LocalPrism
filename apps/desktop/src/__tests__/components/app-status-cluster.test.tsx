@@ -90,7 +90,9 @@ describe("AppStatusBar tour anchor", () => {
     expect(version?.getAttribute("title")).toContain("LocalPrism");
     expect(actions?.className).toContain("ml-auto");
     expect(actions?.className).toContain("shrink-0");
-    expect(actions?.className).toContain("@max-[13.75rem]/status:flex-wrap");
+    expect(row?.className).toContain("flex-wrap");
+    expect(cluster?.className).toContain("flex-[1_1_10rem]");
+    expect(actions?.className).toContain("flex-wrap");
     expect(
       actions?.querySelector('[data-testid="beta-channel-toggle"]'),
     ).not.toBeNull();

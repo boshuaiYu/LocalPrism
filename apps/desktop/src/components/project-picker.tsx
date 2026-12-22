@@ -32,7 +32,7 @@ import { HomeEmptyState } from "@/components/home/home-empty-state";
 import { Button } from "@/components/ui/button";
 import {
   homeProjectListState,
-  OPEN_FOLDER_HINT,
+  searchShortcutLabel,
 } from "@/lib/home-project-list";
 import { projectCardMetaLine } from "@/lib/project-card-meta";
 import {
@@ -86,10 +86,6 @@ export function ProjectPicker() {
   const { theme = "system", setTheme } = useTheme();
   const { t } = useI18n();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const searchShortcutLabel = useMemo(() => {
-    if (typeof navigator === "undefined") return "Ctrl+K";
-    return /Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘K" : "Ctrl+K";
-  }, []);
 
   useEffect(() => {
     const openSettings = () => setSettingsOpen(true);
@@ -161,7 +157,7 @@ export function ProjectPicker() {
       const selected = await open({
         directory: true,
         multiple: false,
-        title: "Open Project Folder",
+        title: t("home.chooseFolder"),
       });
       if (typeof selected === "string" && selected) {
         await openProject(selected);
@@ -169,7 +165,7 @@ export function ProjectPicker() {
       }
     } catch (err) {
       console.warn("Failed to open selected project folder:", err);
-      toast.error("Failed to open project folder", {
+      toast.error(t("home.openFailed"), {
         description: err instanceof Error ? err.message : String(err),
       });
     }
@@ -185,7 +181,7 @@ export function ProjectPicker() {
         removeRecentProject(path);
       }
       console.warn("Failed to open recent project:", { path, error: err });
-      toast.error("Failed to open recent project", {
+      toast.error(t("home.recentFailed"), {
         description: err instanceof Error ? err.message : String(err),
       });
     }
@@ -262,10 +258,10 @@ export function ProjectPicker() {
             onClick={cycleTheme}
             title={
               theme === "system"
-                ? "System theme"
+                ? t("chrome.systemTheme")
                 : theme === "light"
-                  ? "Light mode"
-                  : "Dark mode"
+                  ? t("chrome.lightMode")
+                  : t("chrome.darkMode")
             }
           >
             {theme === "system" ? (
@@ -288,9 +284,7 @@ export function ProjectPicker() {
               </div>
             </div>
             <h1 className="lp-title text-[1.75rem]">LocalPrism</h1>
-            <p className="lp-meta mt-2">
-              AI-powered academic writing workspace
-            </p>
+            <p className="lp-meta mt-2">{t("home.tagline")}</p>
           </div>
 
           <div className="flex gap-2">
@@ -301,7 +295,7 @@ export function ProjectPicker() {
               className="h-10 flex-1 gap-2 rounded-lg"
             >
               <FolderPlusIcon className="size-4" />
-              New Project
+              {t("home.newProject")}
             </Button>
             <Button
               onClick={handleOpenFolder}
@@ -309,10 +303,10 @@ export function ProjectPicker() {
               className="lp-primary-cta h-10 flex-1 gap-2 rounded-lg"
             >
               <FolderOpenIcon className="size-4" />
-              Open Folder
+              {t("home.openFolder")}
             </Button>
           </div>
-          <p className="lp-meta mt-2 text-center">{OPEN_FOLDER_HINT}</p>
+          <p className="lp-meta mt-2 text-center">{t("home.folderHint")}</p>
 
           <HomepageEnvironmentStatus />
 
@@ -329,7 +323,7 @@ export function ProjectPicker() {
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="lp-meta flex items-center gap-2 uppercase tracking-wide">
                   <ClockIcon className="size-3.5" />
-                  Recent Projects
+                  {t("home.recent")}
                 </div>
                 <div className="relative w-40">
                   <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -337,11 +331,11 @@ export function ProjectPicker() {
                     ref={searchInputRef}
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Search"
+                    placeholder={t("home.search")}
                     className="lp-focus h-8 w-full rounded-lg border border-input bg-background pr-12 pl-8 text-xs outline-none transition-colors placeholder:text-muted-foreground"
                   />
                   <kbd className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 rounded border border-border/70 px-1 font-medium text-[10px] text-muted-foreground">
-                    {searchShortcutLabel}
+                    {searchShortcutLabel()}
                   </kbd>
                 </div>
               </div>
@@ -374,8 +368,8 @@ export function ProjectPicker() {
       <Dialog open={showModeDialog} onOpenChange={setShowModeDialog}>
         <DialogContent showCloseButton={false} className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Create New Project</DialogTitle>
-            <DialogDescription>How would you like to start?</DialogDescription>
+            <DialogTitle>{t("home.createTitle")}</DialogTitle>
+            <DialogDescription>{t("home.createPrompt")}</DialogDescription>
           </DialogHeader>
           <div className="flex gap-2 pt-2">
             <button
@@ -386,13 +380,13 @@ export function ProjectPicker() {
                 <SparklesIcon className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
               </div>
               <div>
-                <div className="font-semibold text-sm">Guided Setup</div>
+                <div className="font-semibold text-sm">{t("home.guided")}</div>
                 <p className="mt-1 text-muted-foreground text-xs leading-relaxed">
-                  Pick a template and let AI help you get started
+                  {t("home.guidedHelp")}
                 </p>
               </div>
               <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-[10px] text-muted-foreground">
-                Recommended
+                {t("home.recommended")}
               </span>
             </button>
 
@@ -404,9 +398,9 @@ export function ProjectPicker() {
                 <FileTextIcon className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
               </div>
               <div>
-                <div className="font-semibold text-sm">Blank Document</div>
+                <div className="font-semibold text-sm">{t("home.blank")}</div>
                 <p className="mt-1 text-muted-foreground text-xs leading-relaxed">
-                  Start with an empty LaTeX file
+                  {t("home.blankHelp")}
                 </p>
               </div>
             </button>
@@ -418,7 +412,7 @@ export function ProjectPicker() {
               className="h-10 rounded-lg"
               onClick={() => setShowModeDialog(false)}
             >
-              Cancel
+              {t("chrome.cancel")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -432,10 +426,11 @@ export function ProjectPicker() {
       >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Remove Project</DialogTitle>
+            <DialogTitle>{t("home.removeTitle")}</DialogTitle>
             <DialogDescription>
-              Remove "{removeProjectTarget?.name ?? "this project"}" from Recent
-              Projects? The project files will stay on disk.
+              {t("home.removePrompt", {
+                name: removeProjectTarget?.name ?? "",
+              })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -443,7 +438,7 @@ export function ProjectPicker() {
               variant="outline"
               onClick={() => setRemoveProjectTarget(null)}
             >
-              Cancel
+              {t("chrome.cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -454,7 +449,7 @@ export function ProjectPicker() {
               }}
               disabled={!removeProjectTarget}
             >
-              Remove
+              {t("home.remove")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -568,6 +563,7 @@ function RecentProjectRow({
   onOpen: () => void;
   onRemove: () => void;
 }) {
+  const { language, t } = useI18n();
   const [preview, setPreview] = useState<ProjectPreviewState>(() => {
     const cached = projectPreviewCache.get(projectPreviewCacheKey(project));
     return cached ? { status: "ready", data: cached } : { status: "loading" };
@@ -613,6 +609,7 @@ function RecentProjectRow({
           <div className="truncate font-medium text-sm">{project.name}</div>
           <div className="lp-meta truncate" title={project.path}>
             {projectCardMetaLine({
+              language,
               path: project.path,
               updatedAt: project.lastOpened,
               now: Date.now(),
@@ -627,7 +624,7 @@ function RecentProjectRow({
         size="icon"
         className="size-7 shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
         onClick={onRemove}
-        aria-label={`Remove ${project.name}`}
+        aria-label={t("home.removeNamed", { name: project.name })}
       >
         <XIcon className="size-3.5" />
       </Button>
@@ -642,6 +639,7 @@ function ProjectPreviewSurface({
   preview: ProjectPreviewState;
   projectName: string;
 }) {
+  const { t } = useI18n();
   if (preview.status === "loading") {
     return (
       <div className="flex h-full w-full items-center justify-center bg-muted/10">
@@ -654,7 +652,7 @@ function ProjectPreviewSurface({
     return (
       <img
         src={preview.data.url}
-        alt={`${projectName} preview`}
+        alt={t("home.preview", { name: projectName })}
         className="h-full w-full bg-white object-cover object-top"
       />
     );

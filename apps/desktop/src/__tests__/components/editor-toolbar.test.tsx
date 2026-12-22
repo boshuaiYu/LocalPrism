@@ -1,5 +1,5 @@
 import { createRoot, type Root } from "react-dom/client";
-import { useRef } from "react";
+import { act, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { EditorToolbar } from "@/components/workspace/editor/editor-toolbar";
@@ -64,8 +64,9 @@ describe("EditorToolbar external editors", () => {
     ).IS_REACT_ACT_ENVIRONMENT = true;
   });
 
-  afterEach(() => {
-    root.unmount();
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
     container.remove();
     localStorage.removeItem("localprism.preferredEditor");
     useSettingsStore.setState({ uiLanguage: "en" });
@@ -74,6 +75,47 @@ describe("EditorToolbar external editors", () => {
       activeFileId: "",
       files: [],
     });
+  });
+
+  it("keeps the current file and external editor beside a working tools popover", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const name = "chapter-with-a-long-filename.tex";
+    useDocumentStore.setState({
+      files: [
+        {
+          ...useDocumentStore.getState().files[0]!,
+          name,
+          relativePath: `parts/${name}`,
+        },
+      ],
+    });
+    const initialVim = useSettingsStore.getState().vimMode;
+    await act(async () => root.render(<ToolbarHarness />));
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="More editor tools"]',
+    )!;
+    expect(
+      container.querySelector(`[title="parts/${name}"]`)?.textContent,
+    ).toBe(name);
+    expect(
+      container.querySelector('button[title="Choose editor"]'),
+    ).toBeTruthy();
+    await act(async () => trigger.click());
+    const tools = document.querySelector('[data-slot="popover-content"]')!;
+    expect(tools.textContent).toContain("Insert or edit citation");
+    const vim = tools.querySelector<HTMLButtonElement>(
+      'button[title="Toggle Vim mode"]',
+    )!;
+    await act(async () => vim.click());
+    expect(useSettingsStore.getState().vimMode).toBe(!initialVim);
+    await act(async () => useSettingsStore.setState({ vimMode: initialVim }));
   });
 
   it("opens Codex from the primary button and keeps distinct editor marks", async () => {

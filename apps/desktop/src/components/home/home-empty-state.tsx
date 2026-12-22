@@ -1,4 +1,5 @@
 import { FolderOpenIcon, FolderPlusIcon } from "lucide-react";
+import { useI18n } from "@/lib/use-i18n";
 import { Button } from "@/components/ui/button";
 
 export function HomeEmptyState({
@@ -14,12 +15,12 @@ export function HomeEmptyState({
   onOpenFolder: () => void;
   onClearSearch?: () => void;
 }) {
-  const title =
-    variant === "empty" ? "No projects yet" : "No matching projects";
+  const { t } = useI18n();
+  const title = t(variant === "empty" ? "home.empty" : "home.noMatch");
   const body =
     variant === "empty"
-      ? "Create a paper from a template, or open a folder you already have on disk."
-      : `Nothing in Recent Projects matches “${query?.trim() || "that search"}”.`;
+      ? t("home.emptyHelp")
+      : t("home.noMatchHelp", { query: query?.trim() ?? "" });
 
   return (
     <div
@@ -38,7 +39,7 @@ export function HomeEmptyState({
           onClick={onNewProject}
         >
           <FolderPlusIcon className="size-4" />
-          New project
+          {t("home.newProject")}
         </Button>
         <Button
           type="button"
@@ -46,7 +47,7 @@ export function HomeEmptyState({
           onClick={onOpenFolder}
         >
           <FolderOpenIcon className="size-4" />
-          Open folder
+          {t("home.openFolder")}
         </Button>
       </div>
       {variant === "no-results" && onClearSearch && (
@@ -55,7 +56,7 @@ export function HomeEmptyState({
           className="lp-meta lp-focus mt-3 rounded-sm underline-offset-2 hover:underline"
           onClick={onClearSearch}
         >
-          Clear search
+          {t("home.clearSearch")}
         </button>
       )}
     </div>

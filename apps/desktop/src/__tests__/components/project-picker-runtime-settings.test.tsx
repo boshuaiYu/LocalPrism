@@ -4,6 +4,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { check } from "@tauri-apps/plugin-updater";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectPicker } from "@/components/project-picker";
+import { useProjectStore } from "@/stores/project-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { resetUpdateStoreForTests } from "@/stores/update-store";
 import type { RuntimeAccount, RuntimeKind } from "@/runtime/types";
 import { useClaudeSetupStore } from "@/stores/claude-setup-store";
@@ -139,6 +141,34 @@ describe("ProjectPicker runtime settings", () => {
     resetProviderStoreForTests();
     resetUpdateStoreForTests();
     vi.unstubAllGlobals();
+    useProjectStore.setState({ recentProjects: [] });
+    useSettingsStore.setState({ uiLanguage: "en" });
+  });
+
+  it("localizes recent projects and the removal prompt without changing project names", async () => {
+    useProjectStore.setState({
+      recentProjects: [
+        { name: "Paper", path: "/work/Paper", lastOpened: Date.now() },
+      ],
+    });
+    await act(async () => root.render(<ProjectPicker />));
+    expect(container.textContent).toContain("Recent Projects");
+    await act(async () => useSettingsStore.setState({ uiLanguage: "zh" }));
+    for (const label of ["新建项目", "打开文件夹", "最近项目", "刚刚更新"]) {
+      expect(container.textContent).toContain(label);
+    }
+    expect(container.querySelector('input[placeholder="搜索"]')).toBeTruthy();
+    expect(container.textContent).not.toMatch(
+      /New Project|Open Folder|Recent Projects/,
+    );
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>('[aria-label="移除 Paper"]')!
+        .click();
+    });
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "从最近项目中移除“Paper”吗？项目文件会保留在磁盘上。",
+    );
   });
 
   it("shows provider readiness separately from legacy runtime accounts", async () => {
