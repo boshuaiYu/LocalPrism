@@ -128,8 +128,8 @@ pub async fn models_for_provider(id: &str, force: bool) -> Result<Vec<ProviderMo
         }
     }
     match fetch_live_models(id).await {
-        Ok(models) if !models.is_empty() => {
-            save_cached_models(id, &models)?;
+        Ok((models, client_version)) if !models.is_empty() => {
+            save_cached_models_with_client_version(id, &models, client_version.as_deref())?;
             Ok(models)
         }
         Ok(_) | Err(_) => {
@@ -183,6 +183,14 @@ fn normalize_model_key(value: &str) -> String {
 }
 
 pub fn save_cached_models(id: &str, models: &[ProviderModel]) -> Result<(), String> {
+    save_cached_models_with_client_version(id, models, None)
+}
+
+fn save_cached_models_with_client_version(
+    id: &str,
+    models: &[ProviderModel],
+    client_version: Option<&str>,
+) -> Result<(), String> {
     let path = models_cache_path()?;
     let mut file = load_cache_file();
     file.schema_version = CATALOG_CACHE_SCHEMA;
@@ -191,7 +199,7 @@ pub fn save_cached_models(id: &str, models: &[ProviderModel]) -> Result<(), Stri
         CachedCatalog {
             fetched_at_ms: now_ms(),
             models: models.to_vec(),
-            client_version: (id == CHATGPT_OFFICIAL_ID).then(resolve_codex_client_version),
+            client_version: chatgpt_cache_client_version(id, client_version),
         },
     );
     let json = serde_json::to_string_pretty(&file)
@@ -270,22 +278,42 @@ fn push_unique_model(models: &mut Vec<ProviderModel>, id: &str, is_default: bool
     });
 }
 
-async fn fetch_live_models(id: &str) -> Result<Vec<ProviderModel>, String> {
+async fn fetch_live_models(id: &str) -> Result<(Vec<ProviderModel>, Option<String>), String> {
     if id == CHATGPT_OFFICIAL_ID {
-        return live_chatgpt_models().await;
+        let (models, client_version) = live_chatgpt_models_with_version().await?;
+        return Ok((models, Some(client_version)));
     }
     if id == CLAUDE_OFFICIAL_ID {
-        return live_claude_models().await;
+        return Ok((live_claude_models().await?, None));
     }
     let index = load_index()?;
     let provider = index
         .third_party(id)
         .cloned()
         .ok_or_else(|| format!("Unknown provider: {id}"))?;
-    live_third_party_models(&provider).await
+    Ok((live_third_party_models(&provider).await?, None))
+}
+
+fn chatgpt_cache_client_version(id: &str, client_version: Option<&str>) -> Option<String> {
+    if id != CHATGPT_OFFICIAL_ID {
+        return None;
+    }
+    Some(
+        client_version
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(ToString::to_string)
+            .unwrap_or_else(resolve_codex_client_version),
+    )
 }
 
 pub async fn live_chatgpt_models() -> Result<Vec<ProviderModel>, String> {
+    live_chatgpt_models_with_version()
+        .await
+        .map(|(models, _)| models)
+}
+
+async fn live_chatgpt_models_with_version() -> Result<(Vec<ProviderModel>, String), String> {
     let tokens = match super::openai_oauth::ensure_fresh_tokens().await {
         Ok(tokens) => tokens,
         Err(_) => load_oauth(OAuthKind::OpenAi)?
@@ -315,7 +343,7 @@ pub async fn live_chatgpt_models() -> Result<Vec<ProviderModel>, String> {
     if parsed.is_empty() {
         Err("ChatGPT models response did not include any visible models".into())
     } else {
-        Ok(parsed)
+        Ok((parsed, client_version))
     }
 }
 
@@ -698,6 +726,36 @@ mod tests {
         let offline = load_cached(CHATGPT_OFFICIAL_ID)
             .expect("offline fallback should still return the previous catalog");
         assert_eq!(offline[0].id, "gpt-6-astra");
+
+        match previous {
+            Some(value) => std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", value),
+            None => std::env::remove_var("LOCALPRISM_CODEX_CLIENT_VERSION"),
+        }
+    }
+
+    #[test]
+    fn chatgpt_cache_keeps_the_client_version_used_for_the_live_fetch() {
+        let (_dir, _guard) = isolate_provider_dirs();
+        let previous = std::env::var("LOCALPRISM_CODEX_CLIENT_VERSION").ok();
+        std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", "0.155.0");
+        save_cached_models_with_client_version(
+            CHATGPT_OFFICIAL_ID,
+            &[catalog_model("gpt-6-astra", Vec::new(), true)],
+            Some("0.155.0"),
+        )
+        .expect("save chatgpt cache with the fetch version");
+
+        std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", "0.179.0");
+        let cached = load_cache_file()
+            .catalogs
+            .get(CHATGPT_OFFICIAL_ID)
+            .cloned()
+            .expect("chatgpt cache entry");
+        assert_eq!(cached.client_version.as_deref(), Some("0.155.0"));
+        assert!(
+            load_cached_if_fresh(CHATGPT_OFFICIAL_ID).is_none(),
+            "a cache written for 0.155.0 must not stay fresh after the resolved version becomes 0.179.0"
+        );
 
         match previous {
             Some(value) => std::env::set_var("LOCALPRISM_CODEX_CLIENT_VERSION", value),
