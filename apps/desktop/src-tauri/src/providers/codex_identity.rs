@@ -104,11 +104,21 @@ fn normalize_client_version(value: &str) -> Option<String> {
     if trimmed.is_empty() {
         return None;
     }
-    let valid = trimmed.chars().all(|ch| ch.is_ascii_digit() || ch == '.')
-        && trimmed.contains('.')
-        && !trimmed.starts_with('.')
-        && !trimmed.ends_with('.');
-    valid.then(|| trimmed.to_string())
+    // ChatGPT's catalog filter is keyed by a numeric core version. Keep the
+    // prefix before a prerelease suffix instead of rejecting the whole string
+    // and silently falling back to the stale default.
+    let core = trimmed.split('-').next().unwrap_or(trimmed);
+    let segments: Vec<&str> = core.split('.').collect();
+    if !(2..=3).contains(&segments.len()) {
+        return None;
+    }
+    if segments
+        .iter()
+        .any(|segment| segment.is_empty() || !segment.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return None;
+    }
+    Some(core.to_string())
 }
 
 #[cfg(test)]
@@ -122,11 +132,47 @@ mod tests {
         }
     }
 
+    struct EnvGuard {
+        key: &'static str,
+        previous: Option<String>,
+    }
+
+    impl EnvGuard {
+        fn capture(key: &'static str) -> Self {
+            Self {
+                key,
+                previous: std::env::var(key).ok(),
+            }
+        }
+    }
+
+    impl Drop for EnvGuard {
+        fn drop(&mut self) {
+            restore_env(self.key, self.previous.take());
+        }
+    }
+
+    #[test]
+    fn normalize_rejects_empty_segments_and_keeps_prerelease_core() {
+        assert_eq!(normalize_client_version("0..1"), None);
+        assert_eq!(
+            normalize_client_version("0.180.0-alpha.1").as_deref(),
+            Some("0.180.0")
+        );
+        assert_eq!(
+            normalize_client_version("0.179.0").as_deref(),
+            Some("0.179.0")
+        );
+        assert_eq!(normalize_client_version("0.180").as_deref(), Some("0.180"));
+        assert_eq!(normalize_client_version("1"), None);
+        assert_eq!(normalize_client_version("0.1.2.3"), None);
+    }
+
     #[test]
     fn env_override_wins_over_cache_and_fallback() {
-        let _guard = crate::providers::paths::lock_provider_env();
-        let previous_override = std::env::var(CLIENT_VERSION_ENV).ok();
-        let previous_home = std::env::var("CODEX_HOME").ok();
+        let _lock = crate::providers::paths::lock_provider_env();
+        let _override = EnvGuard::capture(CLIENT_VERSION_ENV);
+        let _home = EnvGuard::capture("CODEX_HOME");
         let temp = tempfile::tempdir().unwrap();
         std::fs::write(
             temp.path().join("models_cache.json"),
@@ -141,16 +187,13 @@ mod tests {
         assert!(chatgpt_models_url().ends_with("client_version=0.180.1"));
         assert_eq!(codex_user_agent_for("0.180.1"), "codex-cli/0.180.1");
         assert!(chatgpt_models_url_for("0.180.1").ends_with("client_version=0.180.1"));
-
-        restore_env(CLIENT_VERSION_ENV, previous_override);
-        restore_env("CODEX_HOME", previous_home);
     }
 
     #[test]
     fn models_cache_client_version_beats_fallback() {
-        let _guard = crate::providers::paths::lock_provider_env();
-        let previous_override = std::env::var(CLIENT_VERSION_ENV).ok();
-        let previous_home = std::env::var("CODEX_HOME").ok();
+        let _lock = crate::providers::paths::lock_provider_env();
+        let _override = EnvGuard::capture(CLIENT_VERSION_ENV);
+        let _home = EnvGuard::capture("CODEX_HOME");
         let temp = tempfile::tempdir().unwrap();
         std::fs::write(
             temp.path().join("models_cache.json"),
@@ -161,16 +204,13 @@ mod tests {
         std::env::set_var("CODEX_HOME", temp.path());
 
         assert_eq!(resolve_codex_client_version(), "0.179.0");
-
-        restore_env(CLIENT_VERSION_ENV, previous_override);
-        restore_env("CODEX_HOME", previous_home);
     }
 
     #[test]
     fn invalid_cache_version_falls_back() {
-        let _guard = crate::providers::paths::lock_provider_env();
-        let previous_override = std::env::var(CLIENT_VERSION_ENV).ok();
-        let previous_home = std::env::var("CODEX_HOME").ok();
+        let _lock = crate::providers::paths::lock_provider_env();
+        let _override = EnvGuard::capture(CLIENT_VERSION_ENV);
+        let _home = EnvGuard::capture("CODEX_HOME");
         let temp = tempfile::tempdir().unwrap();
         std::fs::write(
             temp.path().join("models_cache.json"),
@@ -184,16 +224,49 @@ mod tests {
             resolve_codex_client_version(),
             FALLBACK_CODEX_CLIENT_VERSION
         );
+    }
 
-        restore_env(CLIENT_VERSION_ENV, previous_override);
-        restore_env("CODEX_HOME", previous_home);
+    #[test]
+    fn invalid_env_override_falls_back_to_models_cache() {
+        let _lock = crate::providers::paths::lock_provider_env();
+        let _override = EnvGuard::capture(CLIENT_VERSION_ENV);
+        let _home = EnvGuard::capture("CODEX_HOME");
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            temp.path().join("models_cache.json"),
+            r#"{"client_version":"0.179.0","models":[]}"#,
+        )
+        .unwrap();
+        std::env::set_var("CODEX_HOME", temp.path());
+        std::env::set_var(CLIENT_VERSION_ENV, "0..1");
+
+        assert_eq!(resolve_codex_client_version(), "0.179.0");
+    }
+
+    #[test]
+    fn prerelease_env_override_uses_numeric_core_version() {
+        let _lock = crate::providers::paths::lock_provider_env();
+        let _override = EnvGuard::capture(CLIENT_VERSION_ENV);
+        let _home = EnvGuard::capture("CODEX_HOME");
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            temp.path().join("models_cache.json"),
+            r#"{"client_version":"0.155.0","models":[]}"#,
+        )
+        .unwrap();
+        std::env::set_var("CODEX_HOME", temp.path());
+        std::env::set_var(CLIENT_VERSION_ENV, "0.180.0-alpha.1");
+
+        assert_eq!(resolve_codex_client_version(), "0.180.0");
+        assert_eq!(codex_user_agent(), "codex-cli/0.180.0");
+        assert!(chatgpt_models_url().ends_with("client_version=0.180.0"));
     }
 
     #[test]
     fn models_cache_reread_when_file_metadata_changes() {
-        let _guard = crate::providers::paths::lock_provider_env();
-        let previous_override = std::env::var(CLIENT_VERSION_ENV).ok();
-        let previous_home = std::env::var("CODEX_HOME").ok();
+        let _lock = crate::providers::paths::lock_provider_env();
+        let _override = EnvGuard::capture(CLIENT_VERSION_ENV);
+        let _home = EnvGuard::capture("CODEX_HOME");
         let temp = tempfile::tempdir().unwrap();
         let cache_path = temp.path().join("models_cache.json");
         std::fs::write(&cache_path, r#"{"client_version":"0.179.0","models":[]}"#).unwrap();
@@ -210,8 +283,5 @@ mod tests {
         .unwrap();
 
         assert_eq!(resolve_codex_client_version(), "0.180.0");
-
-        restore_env(CLIENT_VERSION_ENV, previous_override);
-        restore_env("CODEX_HOME", previous_home);
     }
 }
