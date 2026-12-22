@@ -3,7 +3,9 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::codex_identity::{chatgpt_models_url, codex_user_agent};
+use super::codex_identity::{
+    chatgpt_models_url_for, codex_user_agent_for, resolve_codex_client_version,
+};
 use super::paths::{models_cache_path, write_secret_json};
 use super::store::{load_index, load_oauth, OAuthKind};
 use super::types::{
@@ -286,12 +288,16 @@ pub async fn live_chatgpt_models() -> Result<Vec<ProviderModel>, String> {
         Err(_) => load_oauth(OAuthKind::OpenAi)?
             .ok_or_else(|| "ChatGPT Official is not signed in".to_string())?,
     };
+    let client_version = resolve_codex_client_version();
     let mut headers = vec![
         (
             "Authorization".to_string(),
             format!("Bearer {}", tokens.access_token),
         ),
-        ("User-Agent".to_string(), codex_user_agent()),
+        (
+            "User-Agent".to_string(),
+            codex_user_agent_for(&client_version),
+        ),
         (
             "originator".to_string(),
             super::openai_oauth::OPENAI_CODEX_ORIGINATOR.to_string(),
@@ -300,7 +306,7 @@ pub async fn live_chatgpt_models() -> Result<Vec<ProviderModel>, String> {
     if let Some(account_id) = tokens.account_id.as_deref() {
         headers.push(("ChatGPT-Account-Id".to_string(), account_id.to_string()));
     }
-    let url = chatgpt_models_url();
+    let url = chatgpt_models_url_for(&client_version);
     let value = fetch_json(&url, &headers).await?;
     let parsed = parse_live_models(&value);
     if parsed.is_empty() {
@@ -642,6 +648,7 @@ fn parse_effort_token(value: &serde_json::Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::providers::codex_identity::chatgpt_models_url;
 
     #[test]
     fn chatgpt_models_url_includes_resolved_client_version() {

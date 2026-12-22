@@ -23,14 +23,21 @@ pub fn resolve_codex_client_version() -> String {
 }
 
 pub fn codex_user_agent() -> String {
-    format!("codex-cli/{}", resolve_codex_client_version())
+    codex_user_agent_for(&resolve_codex_client_version())
 }
 
 pub fn chatgpt_models_url() -> String {
+    chatgpt_models_url_for(&resolve_codex_client_version())
+}
+
+pub fn codex_user_agent_for(version: &str) -> String {
+    format!("codex-cli/{version}")
+}
+
+pub fn chatgpt_models_url_for(version: &str) -> String {
     format!(
-        "{}?client_version={}",
-        super::openai_oauth::OPENAI_CODEX_MODELS_ENDPOINT,
-        resolve_codex_client_version()
+        "{}?client_version={version}",
+        super::openai_oauth::OPENAI_CODEX_MODELS_ENDPOINT
     )
 }
 
@@ -132,6 +139,8 @@ mod tests {
         assert_eq!(resolve_codex_client_version(), "0.180.1");
         assert_eq!(codex_user_agent(), "codex-cli/0.180.1");
         assert!(chatgpt_models_url().ends_with("client_version=0.180.1"));
+        assert_eq!(codex_user_agent_for("0.180.1"), "codex-cli/0.180.1");
+        assert!(chatgpt_models_url_for("0.180.1").ends_with("client_version=0.180.1"));
 
         restore_env(CLIENT_VERSION_ENV, previous_override);
         restore_env("CODEX_HOME", previous_home);
