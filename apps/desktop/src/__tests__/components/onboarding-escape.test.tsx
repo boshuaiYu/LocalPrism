@@ -50,6 +50,21 @@ describe("onboarding Escape", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([
+    ["Win32", "Ctrl+K"],
+    ["MacIntel", "⌘K"],
+  ])("shows the search shortcut for %s", async (platform, label) => {
+    const platformSpy = vi
+      .spyOn(navigator, "platform", "get")
+      .mockReturnValue(platform);
+    try {
+      await act(async () => root.render(<TemplateGallery />));
+      expect(container.querySelector("input")?.placeholder).toContain(label);
+    } finally {
+      platformSpy.mockRestore();
+    }
+  });
+
   it("walks back one step from details, preview, then the gallery", async () => {
     const onExit = vi.fn();
     await act(async () => {

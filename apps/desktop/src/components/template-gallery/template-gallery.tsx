@@ -2,10 +2,9 @@ import { useEffect, useRef } from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useTemplateStore } from "@/stores/template-store";
-import {
-  CATEGORY_LABELS,
-  type TemplateCategory,
-} from "@/lib/template-registry";
+import type { TemplateCategory } from "@/lib/template-registry";
+import { searchShortcutLabel } from "@/lib/home-project-list";
+import { useI18n } from "@/lib/use-i18n";
 import { TemplateCard } from "./template-card";
 import { CategorySidebar } from "./category-sidebar";
 import { TemplatePreview } from "./template-preview";
@@ -15,6 +14,7 @@ import {
 } from "@/lib/onboarding-flow";
 
 export function TemplateGallery({ onExit }: { onExit?: () => void }) {
+  const { t } = useI18n();
   const searchQuery = useTemplateStore((s) => s.searchQuery);
   const setSearchQuery = useTemplateStore((s) => s.setSearchQuery);
   const selectedCategory = useTemplateStore((s) => s.selectedCategory);
@@ -62,10 +62,10 @@ export function TemplateGallery({ onExit }: { onExit?: () => void }) {
   const showGrouped = !selectedCategory && !searchQuery;
 
   const heading = selectedCategory
-    ? CATEGORY_LABELS[selectedCategory]
+    ? t(`templates.${selectedCategory}`)
     : searchQuery
-      ? `Results for "${searchQuery}"`
-      : "All Templates";
+      ? t("templates.results", { query: searchQuery })
+      : t("templates.all");
 
   return (
     <div className="flex h-full flex-col">
@@ -75,13 +75,16 @@ export function TemplateGallery({ onExit }: { onExit?: () => void }) {
           <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={searchRef}
-            placeholder="Search templates...  ⌘K"
+            placeholder={t("templates.search", {
+              shortcut: searchShortcutLabel(),
+            })}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pr-8 pl-9"
           />
           {searchQuery && (
             <button
+              aria-label={t("home.clearSearch")}
               onClick={() => setSearchQuery("")}
               className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
             >
@@ -104,10 +107,10 @@ export function TemplateGallery({ onExit }: { onExit?: () => void }) {
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <SearchIcon className="mb-3 size-8 text-muted-foreground/40" />
               <p className="font-medium text-muted-foreground text-sm">
-                No templates found
+                {t("templates.empty")}
               </p>
               <p className="mt-1 text-muted-foreground/70 text-xs">
-                Try a different search term or category
+                {t("templates.emptyHelp")}
               </p>
             </div>
           ) : showGrouped ? (
@@ -136,6 +139,7 @@ export function TemplateGallery({ onExit }: { onExit?: () => void }) {
 // ─── Grouped Grid (shows categories as sections) ───
 
 function GroupedGrid() {
+  const { t } = useI18n();
   const filteredTemplates = useTemplateStore((s) => s.filteredTemplates);
 
   // Group by category preserving order
@@ -157,7 +161,7 @@ function GroupedGrid() {
       {groups.map((group) => (
         <div key={group.category}>
           <h2 className="mb-3 font-semibold text-sm">
-            {CATEGORY_LABELS[group.category]}
+            {t(`templates.${group.category}`)}
           </h2>
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
             {group.templates.map((t) => (

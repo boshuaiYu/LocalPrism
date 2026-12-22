@@ -1,4 +1,4 @@
-import { RefObject, useCallback, useEffect, useState } from "react";
+import { type RefObject, useCallback, useEffect, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -16,9 +16,15 @@ import {
   PlusIcon,
   BookMarkedIcon,
   ChevronDownIcon,
+  EllipsisIcon,
 } from "lucide-react";
 import { TooltipIconButton } from "@/components/assistant-ui/tooltip-icon-button";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 // Official Codex.app dock icons, downscaled from the macOS bundle
 // resources icon-codex-light.png and icon-codex-dark-color.png.
 // The cloud glyph occupies ~70% of the tile (the light tile is near-white
@@ -260,6 +266,7 @@ export function EditorToolbar({
   cropMode,
   onCropToggle,
 }: EditorToolbarProps) {
+  const { t } = useI18n();
   const vimMode = useSettingsStore((s) => s.vimMode);
   const setVimMode = useSettingsStore((s) => s.setVimMode);
 
@@ -366,142 +373,115 @@ export function EditorToolbar({
   const zoomIn = () => onImageScaleChange?.(Math.min(4, imageScale + 0.25));
   const zoomOut = () => onImageScaleChange?.(Math.max(0.25, imageScale - 0.25));
 
-  if (fileType === "image") {
-    return (
-      <div className="flex h-[calc(var(--workspace-topbar-height)+var(--titlebar-height))] min-w-0 items-center justify-between border-border border-b bg-muted/30 px-2">
-        <div className="flex min-w-0 max-w-[min(18rem,35vw)] items-center gap-1.5">
-          <ImageIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span
-            className="min-w-0 truncate font-medium text-muted-foreground text-sm"
-            title={activeFilePath ?? fileName}
-          >
-            {fileName}
-          </span>
-        </div>
-        <div className="flex-1" />
-        <div className="flex items-center gap-0.5">
+  const image = fileType === "image";
+  const FileIcon = image ? ImageIcon : FileTextIcon;
+  const actions = image ? (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-6"
+        onClick={zoomOut}
+        aria-label={t("editor.zoomOut")}
+        disabled={imageScale <= 0.25}
+      >
+        <MinusIcon className="size-3.5" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-6"
+        onClick={zoomIn}
+        aria-label={t("editor.zoomIn")}
+        disabled={imageScale >= 4}
+      >
+        <PlusIcon className="size-3.5" />
+      </Button>
+      <Select
+        value={imageScale.toString()}
+        onValueChange={(v) => onImageScaleChange?.(Number(v))}
+      >
+        <SelectTrigger size="sm" className="h-6! w-auto text-xs">
+          <SelectValue>{Math.round(imageScale * 100)}%</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {ZOOM_OPTIONS.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value}>
+              {opt.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {onCropToggle && !fileName.toLowerCase().endsWith(".svg") && (
+        <>
+          <div className="mx-1 h-4 w-px bg-border" />
           <Button
-            variant="ghost"
-            size="icon"
-            className="size-6"
-            onClick={zoomOut}
-            disabled={imageScale <= 0.25}
+            variant={cropMode ? "default" : "ghost"}
+            size="sm"
+            className="h-6 gap-1 px-2 text-xs"
+            onClick={onCropToggle}
           >
-            <MinusIcon className="size-3.5" />
+            <CropIcon className="size-3.5" />
+            {t("editor.crop")}
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-6"
-            onClick={zoomIn}
-            disabled={imageScale >= 4}
-          >
-            <PlusIcon className="size-3.5" />
-          </Button>
-          <Select
-            value={imageScale.toString()}
-            onValueChange={(v) => onImageScaleChange?.(Number(v))}
-          >
-            <SelectTrigger size="sm" className="h-6! w-auto text-xs">
-              <SelectValue>{Math.round(imageScale * 100)}%</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {ZOOM_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {onCropToggle && !fileName.toLowerCase().endsWith(".svg") && (
-            <>
-              <div className="mx-1 h-4 w-px bg-border" />
-              <Button
-                variant={cropMode ? "default" : "ghost"}
-                size="sm"
-                className="h-6 gap-1 px-2 text-xs"
-                onClick={onCropToggle}
-              >
-                <CropIcon className="size-3.5" />
-                Crop
-              </Button>
-            </>
-          )}
-          <OpenInEditorMenu
-            editors={editors}
-            onOpen={openInEditor}
-            onRefresh={refreshEditors}
-          />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex h-[calc(var(--workspace-topbar-height)+var(--titlebar-height))] min-w-0 items-center gap-1 border-border border-b bg-muted/30 px-2">
-      <div className="flex min-w-0 max-w-[min(18rem,35vw)] shrink items-center gap-1.5">
-        <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-        <span
-          className="min-w-0 truncate font-medium text-muted-foreground text-sm"
-          title={activeFilePath ?? fileName}
-        >
-          {fileName}
-        </span>
-      </div>
-      <div className="mx-2 h-4 w-px shrink-0 bg-border" />
+        </>
+      )}
+    </>
+  ) : (
+    <>
       <TooltipIconButton
-        tooltip="Bold (\\textbf)"
+        tooltip={t("editor.bold")}
         onClick={() => insertText("\\textbf{", "}")}
       >
         <BoldIcon className="size-4" />
       </TooltipIconButton>
       <TooltipIconButton
-        tooltip="Italic (\\textit)"
+        tooltip={t("editor.italic")}
         onClick={() => insertText("\\textit{", "}")}
       >
         <ItalicIcon className="size-4" />
       </TooltipIconButton>
       <TooltipIconButton
-        tooltip="Code (\\texttt)"
+        tooltip={t("editor.code")}
         onClick={() => insertText("\\texttt{", "}")}
       >
         <CodeIcon className="size-4" />
       </TooltipIconButton>
       <div className="mx-2 h-4 w-px bg-border" />
       <TooltipIconButton
-        tooltip="Section"
+        tooltip={t("editor.section")}
         onClick={() => insertText("\\section{", "}")}
       >
         <Heading1Icon className="size-4" />
       </TooltipIconButton>
       <TooltipIconButton
-        tooltip="Subsection"
+        tooltip={t("editor.subsection")}
         onClick={() => insertText("\\subsection{", "}")}
       >
         <Heading2Icon className="size-4" />
       </TooltipIconButton>
       <TooltipIconButton
-        tooltip="List item"
+        tooltip={t("editor.listItem")}
         onClick={() => insertText("\\item ")}
       >
         <ListIcon className="size-4" />
       </TooltipIconButton>
       <div className="mx-2 h-4 w-px bg-border" />
       <TooltipIconButton
-        tooltip="Inline math ($...$)"
+        tooltip={t("editor.inlineMath")}
         onClick={() => wrapSelection("$")}
       >
         <FunctionSquareIcon className="size-4" />
       </TooltipIconButton>
       <TooltipIconButton
-        tooltip="Display math (\\[...\\])"
+        tooltip={t("editor.displayMath")}
         onClick={() => insertText("\\[\n  ", "\n\\]")}
       >
         <span className="font-mono text-xs">∫</span>
       </TooltipIconButton>
       <div className="mx-2 h-4 w-px bg-border" />
       <TooltipIconButton
-        tooltip="Insert or edit citation (\\cite)"
+        tooltip={t("editor.citation")}
         onClick={openCitationPicker}
       >
         <BookMarkedIcon className="size-4" />
@@ -512,26 +492,80 @@ export function EditorToolbar({
         size="sm"
         className="h-6 px-2 font-mono text-xs"
         onClick={() => setVimMode(!vimMode)}
-        title="Toggle Vim mode"
+        title={t("editor.toggleVim")}
+        aria-pressed={vimMode}
       >
         VIM
       </Button>
+    </>
+  );
+
+  return (
+    <div className="@container/editor flex h-[calc(var(--workspace-topbar-height)+var(--titlebar-height))] min-w-0 shrink-0 items-center gap-1 border-border border-b bg-muted/30 px-2">
+      <div className="flex min-w-0 max-w-[min(18rem,50%)] items-center gap-1.5">
+        <FileIcon className="size-4 shrink-0 text-muted-foreground" />
+        <span
+          className="min-w-0 truncate font-medium text-muted-foreground text-sm"
+          title={activeFilePath ?? fileName}
+        >
+          {fileName}
+        </span>
+      </div>
+      <div
+        className={
+          image
+            ? "order-1 @min-[22rem]/editor:flex hidden shrink-0 items-center gap-0.5"
+            : "@min-[34rem]/editor:flex hidden shrink-0 items-center gap-1"
+        }
+      >
+        {!image && <div className="mx-2 h-4 w-px bg-border" />}
+        {actions}
+      </div>
       <div data-tauri-drag-region className="flex-1 self-stretch" />
-      <OpenInEditorMenu
-        editors={editors}
-        onOpen={openInEditor}
-        onRefresh={refreshEditors}
-      />
-      <CitationPickerDialog
-        open={citationPickerOpen}
-        onOpenChange={(open) => {
-          setCitationPickerOpen(open);
-          if (!open) setEditingCite(null);
-        }}
-        onInsert={insertCitationCommand}
-        initialKeys={editingCite?.keys}
-        citePrefix={editingCite?.prefix}
-      />
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            title={t("editor.moreTools")}
+            aria-label={t("editor.moreTools")}
+            className={
+              image
+                ? "@min-[22rem]/editor:hidden size-6"
+                : "@min-[34rem]/editor:hidden size-6"
+            }
+          >
+            <EllipsisIcon className="size-4" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          aria-label={t("editor.moreTools")}
+          collisionPadding={8}
+          className="flex w-max max-w-[calc(100vw-1rem)] flex-wrap items-center gap-1 p-2"
+        >
+          {actions}
+        </PopoverContent>
+      </Popover>
+      <div className="order-2 shrink-0">
+        <OpenInEditorMenu
+          editors={editors}
+          onOpen={openInEditor}
+          onRefresh={refreshEditors}
+        />
+      </div>
+      {!image && (
+        <CitationPickerDialog
+          open={citationPickerOpen}
+          onOpenChange={(open) => {
+            setCitationPickerOpen(open);
+            if (!open) setEditingCite(null);
+          }}
+          onInsert={insertCitationCommand}
+          initialKeys={editingCite?.keys}
+          citePrefix={editingCite?.prefix}
+        />
+      )}
     </div>
   );
 }

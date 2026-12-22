@@ -58,20 +58,6 @@ function sameRect(a: AnchorRect | null, b: AnchorRect | null): boolean {
   );
 }
 
-function measureStep(
-  step: (typeof PRODUCT_TOUR_STEPS)[number],
-): AnchorRect | null {
-  const node = findProductTourElement(step);
-  if (!node) return null;
-  const rect = node.getBoundingClientRect();
-  return {
-    top: rect.top,
-    left: rect.left,
-    width: rect.width,
-    height: rect.height,
-  };
-}
-
 /** While the tour is up, dialogs stay clickable so Next is not trapped outside. */
 export function useProductTourDialogGuard(): {
   modal: boolean;
@@ -103,8 +89,8 @@ export function ProductTour() {
     width: window.innerWidth,
     height: window.innerHeight,
   }));
-  const rectRef = useRef<AnchorRect | null>(null);
-  const scrolledStep = useRef<string | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
   const wasVisible = useRef(false);
   const replayBaseline = useRef<typeof status | null>(null);
   const seenReplaySerial = useRef(0);
@@ -157,29 +143,6 @@ export function ProductTour() {
     setIndex(next.index);
   }, [dismiss, index]);
 
-  const refreshRect = useCallback(() => {
-    if (!step) return;
-    const node = findProductTourElement(step);
-    if (node && scrolledStep.current !== step.id) {
-      scrolledStep.current = step.id;
-      node.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-    }
-    const next = measureStep(step);
-    const nextViewport = {
-      width: window.innerWidth,
-      height: window.innerHeight,
-    };
-    setViewport((current) =>
-      current.width === nextViewport.width &&
-      current.height === nextViewport.height
-        ? current
-        : nextViewport,
-    );
-    if (sameRect(rectRef.current, next)) return;
-    rectRef.current = next;
-    setRect(next);
-  }, [step]);
-
   useLayoutEffect(() => {
     if (useSettingsStore.persist.hasHydrated()) {
       setHydrated(true);
@@ -219,10 +182,6 @@ export function ProductTour() {
   }, []);
 
   useEffect(() => {
-    scrolledStep.current = null;
-  }, [step]);
-
-  useEffect(() => {
     if (!visible || !step) return;
     const cues = step.enter ?? [];
     for (const cue of cues) dispatchProductTourCue(cue);
@@ -240,28 +199,68 @@ export function ProductTour() {
   }, [step, visible]);
 
   useLayoutEffect(() => {
-    if (!visible) return;
+    const card = cardRef.current;
+    if (!visible || !step || !card) return;
     let frame = 0;
-    const schedule = () => {
+    let anchor: HTMLElement | null = null;
+
+    function schedule() {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        refreshRect();
+        refresh();
       });
+    }
+    const sizes =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(schedule);
+    const refresh = () => {
+      const node = findProductTourElement(step);
+      if (anchor !== node) {
+        if (anchor) sizes?.unobserve(anchor);
+        anchor = node;
+        if (anchor) {
+          sizes?.observe(anchor);
+          anchor.scrollIntoView?.({
+            block: "nearest",
+            inline: "nearest",
+            behavior: "instant",
+          });
+        }
+      }
+      const next = node?.getBoundingClientRect() ?? null;
+      setRect((current) => (sameRect(current, next) ? current : next));
+      const { width, height } = card.getBoundingClientRect();
+      setCardSize((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
+      setViewport((current) =>
+        current.width === window.innerWidth &&
+        current.height === window.innerHeight
+          ? current
+          : { width: window.innerWidth, height: window.innerHeight },
+      );
     };
-    refreshRect();
-    const onResize = () => refreshRect();
+    refresh();
+    sizes?.observe(card);
     const observer = new MutationObserver(schedule);
     observer.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener("resize", onResize);
+    // The dialog can mount at zero opacity and animate into its final position.
+    document.addEventListener("animationend", schedule);
+    window.addEventListener("resize", refresh);
     window.addEventListener("scroll", schedule, true);
     return () => {
       if (frame) cancelAnimationFrame(frame);
+      sizes?.disconnect();
       observer.disconnect();
-      window.removeEventListener("resize", onResize);
+      document.removeEventListener("animationend", schedule);
+      window.removeEventListener("resize", refresh);
       window.removeEventListener("scroll", schedule, true);
     };
-  }, [refreshRect, visible]);
+  }, [step, visible]);
 
   useEffect(() => {
     if (!visible || !step?.advanceOnTargetClick) return;
@@ -288,7 +287,9 @@ export function ProductTour() {
   const last = index >= PRODUCT_TOUR_STEPS.length - 1;
   const hole = rect && step.advanceOnTargetClick ? rect : null;
   const shields = hole ? productTourShieldRects(viewport, hole) : null;
-  const placed = rect ? productTourCardPosition(rect, viewport) : null;
+  const placed = rect
+    ? productTourCardPosition(rect, viewport, cardSize)
+    : null;
   const cardStyle: CSSProperties = placed
     ? { top: placed.top, left: placed.left }
     : {
@@ -333,7 +334,8 @@ export function ProductTour() {
         <div className="pointer-events-none absolute inset-0 bg-black/45" />
       )}
       <div
-        className="pointer-events-auto absolute z-10 w-[min(22rem,calc(100vw-2rem))] rounded-xl border bg-background p-4 text-foreground shadow-xl"
+        ref={cardRef}
+        className="pointer-events-auto absolute z-10 max-h-[calc(100vh-2rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border bg-background p-4 text-foreground shadow-xl"
         style={cardStyle}
         role="dialog"
         aria-modal="false"

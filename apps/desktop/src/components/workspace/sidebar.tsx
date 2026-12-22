@@ -98,6 +98,7 @@ import { SettingsDialog } from "@/components/settings/settings-dialog";
 import {
   PRODUCT_TOUR_EVENT,
   applyProductTourCue,
+  isProductTourOverlayActive,
   initialTourWorkspaceChrome,
   prepareTourCue,
   type ProductTourCue,
@@ -832,43 +833,6 @@ export function Sidebar({
       setIsDeletingSelection(false);
     }
   }, [deleteFile, deleteFolder, isDeletingSelection, pendingDeleteItems]);
-
-  useEffect(() => {
-    const handleDeleteKey = (event: KeyboardEvent) => {
-      if (event.key !== "Delete" && event.key !== "Backspace") return;
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-
-      const active = document.activeElement;
-      if (
-        active &&
-        (active.tagName === "INPUT" ||
-          active.tagName === "TEXTAREA" ||
-          (active as HTMLElement).isContentEditable)
-      ) {
-        return;
-      }
-
-      const selectedItems = selectedItemsFromKeys(selectedItemKeys);
-      if (selectedItems.length > 0) {
-        event.preventDefault();
-        requestDeleteItems(selectedItems);
-        return;
-      }
-
-      if (activeFileId) {
-        event.preventDefault();
-        requestDeleteItems([{ type: "file", path: activeFileId }]);
-      }
-    };
-
-    window.addEventListener("keydown", handleDeleteKey);
-    return () => window.removeEventListener("keydown", handleDeleteKey);
-  }, [
-    activeFileId,
-    requestDeleteItems,
-    selectedItemKeys,
-    selectedItemsFromKeys,
-  ]);
 
   // dnd-kit drag-and-drop (uses PointerSensor — works in Tauri WKWebView)
   const sensors = useSensors(
@@ -1614,10 +1578,10 @@ export function Sidebar({
                   }}
                   title={
                     theme === "system"
-                      ? "System theme"
+                      ? t("chrome.systemTheme")
                       : theme === "light"
-                        ? "Light mode"
-                        : "Dark mode"
+                        ? t("chrome.lightMode")
+                        : t("chrome.darkMode")
                   }
                 >
                   {theme === "system" ? (
@@ -2012,6 +1976,32 @@ function FileTreeNode({
   const { t } = useI18n();
   const isExpanded = expandedFolders.has(node.relativePath);
 
+  function handleDeleteKey(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    item: FileTreeSelectionItem,
+  ) {
+    if (event.key !== "Delete" && event.key !== "Backspace") return;
+    if (
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    )
+      return;
+    // A dialog can open before focus has moved off the tree row.
+    if (
+      event.currentTarget.closest('[aria-hidden="true"]') ||
+      document.querySelector(
+        '[data-slot="dialog-content"][data-state="open"], [aria-modal="true"]',
+      ) ||
+      isProductTourOverlayActive()
+    ) {
+      return;
+    }
+    event.preventDefault();
+    onDeleteSelection(item);
+  }
+
   if (node.type === "folder") {
     const folderItem: FileTreeSelectionItem = {
       type: "folder",
@@ -2031,6 +2021,7 @@ function FileTreeNode({
             <ContextMenuTrigger asChild>
               <button
                 aria-pressed={isSelected}
+                onKeyDown={(event) => handleDeleteKey(event, folderItem)}
                 className={cn(
                   "flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent/50",
                   isSelected &&
@@ -2132,6 +2123,7 @@ function FileTreeNode({
         <ContextMenuTrigger asChild>
           <button
             aria-pressed={isSelected}
+            onKeyDown={(event) => handleDeleteKey(event, fileItem)}
             className={cn(
               "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
               (file.id === activeFileId || isSelected) &&

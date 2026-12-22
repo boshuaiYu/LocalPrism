@@ -4,6 +4,13 @@ import { skillPackDisplayName } from "@/lib/default-skill-packs";
 import { translate } from "@/lib/i18n";
 
 describe("translate", () => {
+  it("uses singular only for a single English skill", () => {
+    expect(translate("en", "env.skillCount", { count: 0 })).toBe("0 skills");
+    expect(translate("en", "env.skillCount", { count: 1 })).toBe("1 skill");
+    expect(translate("en", "env.skillCount", { count: 2 })).toBe("2 skills");
+    expect(translate("zh", "env.skillCount", { count: 1 })).toBe("1 个技能");
+  });
+
   it("keeps English settings labels and switches them to Chinese", () => {
     expect(translate("en", "settings.title")).toBe("Settings");
     expect(translate("zh", "settings.title")).toBe("设置");

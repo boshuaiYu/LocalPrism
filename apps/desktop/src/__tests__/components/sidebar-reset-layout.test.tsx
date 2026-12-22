@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { Sidebar } from "@/components/workspace/sidebar";
 import { resetTourChromeBaseline } from "@/lib/product-tour";
+import { useDocumentStore } from "@/stores/document-store";
 
 vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn().mockResolvedValue("1.0.9-6"),
@@ -52,6 +53,87 @@ describe("Sidebar chrome", () => {
     await act(async () => root.unmount());
     container.remove();
     vi.mocked(invoke).mockReset();
+    useDocumentStore.setState({ files: [], activeFileId: "", folders: [] });
+  });
+
+  async function renderFileTree() {
+    vi.mocked(invoke).mockResolvedValue([]);
+    useDocumentStore.setState({
+      activeFileId: "main.tex",
+      files: ["main.tex", "chapter.tex", "notes.tex"].map((name) => ({
+        id: name,
+        name,
+        relativePath: name,
+        absolutePath: `/paper/${name}`,
+        type: "tex" as const,
+        isDirty: false,
+      })),
+    });
+    await act(async () => root.render(<Sidebar />));
+    return Array.from(
+      container.querySelectorAll<HTMLButtonElement>(
+        "[data-drop-folder] button",
+      ),
+    ).find((button) => button.textContent === "chapter.tex")!;
+  }
+
+  async function pressKey(target: Element, key: string) {
+    const event = new KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => {
+      target.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  }
+
+  it.each([
+    "Delete",
+    "Backspace",
+  ])("limits %s to the focused file tree row", async (key) => {
+    const row = await renderFileTree();
+    expect(await pressKey(document.body, key)).toBe(false);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    row.focus();
+    expect(await pressKey(row, key)).toBe(true);
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain("File: chapter.tex");
+    expect(dialog?.textContent).not.toContain("main.tex");
+  });
+
+  it.each([
+    "settings",
+    "skill import",
+  ])("keeps Delete and Backspace out of the background tree during %s", async (panel) => {
+    const row = await renderFileTree();
+    row.focus();
+    if (panel === "settings") {
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent("localprism-open-settings"));
+      });
+    } else {
+      await act(async () => {
+        container
+          .querySelector<HTMLButtonElement>('[data-tour="tour-skills"]')!
+          .click();
+      });
+      const trigger = await waitForTourAnchor("tour-skill-import");
+      await act(async () => (trigger as HTMLButtonElement).click());
+    }
+    const dialogs = document.querySelectorAll('[role="dialog"]');
+    expect(dialogs.length).toBe(panel === "settings" ? 1 : 2);
+    const button = dialogs[dialogs.length - 1]!.querySelector("button")!;
+    button.focus();
+    for (const key of ["Delete", "Backspace"]) {
+      await pressKey(button, key);
+      await pressKey(row, key);
+      expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(
+        dialogs.length,
+      );
+      expect(document.body.textContent).not.toContain("Delete Item");
+    }
   });
 
   it("has settings and no reset-layout or updates control", async () => {

@@ -762,7 +762,7 @@ export function ScientificSkillsOnboarding({
                   })}
                 </DialogDescription>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex max-w-full flex-wrap items-center gap-2">
                 {isInstalled ? (
                   <>
                     <Button
@@ -935,8 +935,8 @@ export function ScientificSkillsOnboarding({
           {/* Footer */}
           <div className="flex shrink-0 items-center justify-between gap-3 border-border border-t bg-muted/20 px-6 py-2.5">
             <p
-              className="truncate font-mono text-[11px] text-muted-foreground/60"
-              title={status?.location}
+              className="min-w-0 truncate font-mono text-[11px] text-muted-foreground/60"
+              title={status?.location ?? undefined}
             >
               {status?.location ?? "LocalPrism · claude-home/skills"}
             </p>
